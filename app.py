@@ -1691,9 +1691,6 @@ elif menu == "Compta Privee":
             ventes_jour = [v for v in st.session_state.ventes if today in v["Date"]]
             ca_jour = sum(v["Total"] for v in ventes_jour)
             st.markdown(f"""
-            <div styleSuite et fin du code — à coller juste après la ligne où ça s'était arrêté :
-
-```python
             <div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:18px'>
                 <p style='margin:0; font-weight:900; color:{VERT_FONCE}'>Rapport du {today}</p>
                 <p style='margin:6px 0 0 0; font-size:13px'>• Nombre de ventes aujourd'hui : <b>{len(ventes_jour)}</b><br>
