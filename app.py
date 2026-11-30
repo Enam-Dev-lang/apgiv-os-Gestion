@@ -387,17 +387,43 @@ def _map_methode_caisse(methode_dashboard):
     return "Espèces"
 
 def load_caisse():
-    if not os.path.exists(CAISSE_FILE):
-        return {}
+    # 1. Essaie Supabase d'abord
     try:
-        with open(CAISSE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+        rows = supa_get("parametres")
+        for r in rows:
+            if r.get("cle") == "caisse_json":
+                data = json.loads(r.get("valeur") or "{}")
+                if isinstance(data, dict) and data:
+                    return data
     except Exception:
-        return {}
+        pass
+    # 2. Sinon, ancien fichier local (pour récupérer tes anciennes données)
+    try:
+        if os.path.exists(CAISSE_FILE):
+            with open(CAISSE_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+    except Exception:
+        pass
+    return {}
 
 def save_caisse(data):
-    with open(CAISSE_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    # 1. Sauvegarde dans Supabase (c'est celle qui survit au F5 / redémarrage)
+    try:
+        txt = json.dumps(data, default=str)
+        rows = supa_get("parametres")
+        existe = any(r.get("cle") == "caisse_json" for r in rows)
+        if existe:
+            supa_update("parametres", "cle", "caisse_json", {"valeur": txt})
+        else:
+            supa_insert("parametres", {"cle": "caisse_json", "valeur": txt})
+    except Exception as e:
+        st.warning(f"Caisse non sauvée Supabase : {e}")
+    # 2. Sauvegarde aussi en local, en backup
+    try:
+        with open(CAISSE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 def log_action_caisse(action_type, details, user="Système"):
     try:
