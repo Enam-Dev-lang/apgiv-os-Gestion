@@ -279,7 +279,7 @@ if 'clients' not in st.session_state:
 if 'zones' not in st.session_state:
     st.session_state.zones = charger_zones_supabase()
 if 'ventes' not in st.session_state:
-    st.session_state.ventes = []
+    st.session_state.ventes = charger_ventes()
 if 'panier' not in st.session_state:
     st.session_state.panier = []
 if 'pin' not in st.session_state:
@@ -629,6 +629,28 @@ def detecter_anomalies_inventaire(df_stock):
             anomalies.append({"Produit": nom, "Probleme": "Stock negatif", "Gravite": "Forte"})
     return anomalies
 
+def charger_ventes():
+    try:
+        rows = supa_get("parametres")
+        for r in rows:
+            if r.get("cle") == "ventes_json":
+                return json.loads(r.get("valeur") or "[]")
+    except Exception:
+        pass
+    return []
+
+def sauvegarder_ventes():
+    try:
+        data = json.dumps(st.session_state.get("ventes", []), default=str)
+        rows = supa_get("parametres")
+        existe = any(r.get("cle") == "ventes_json" for r in rows)
+        if existe:
+            supa_update("parametres", "cle", "ventes_json", {"valeur": data})
+        else:
+            supa_insert("parametres", {"cle": "ventes_json", "valeur": data})
+    except Exception:
+        pass
+
 with st.sidebar:
     if os.path.exists(LOGO_PATH):
         st.image(LOGO_PATH, width='stretch')
@@ -711,7 +733,7 @@ if menu == "Dashboard":
                     st.success(f"{prod_act['Produit']} supprimé !")
                     st.rerun()
     # CORRECTION 3 : TOUT ce bloc Caisse etait hors du if menu == "Dashboard" -> il s'affichait partout. Maintenant indente dedans.
-    st.markdown(f"""<div class="section-header" style="background: linear-gradient(90deg, {VERT} 0%, {VERT_FONCE} 60%, {OR} 100%);"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:14px">CAISSE INTELLIGENTE - VENTE + LIVRAISON + FACTURE PDF + Envoie 【entity-WhatsApp¦canonical_name=WhatsApp】</div></div>""", unsafe_allow_html=True)
+    st.markdown(f"""<div class="section-header" style="background: linear-gradient(90deg, {VERT} 0%, {VERT_FONCE} 60%, {OR} 100%);"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:14px">CAISSE INTELLIGENTE - VENTE + LIVRAISON + FACTURE PDF + Envoie WhatsApp</div></div>""", unsafe_allow_html=True)
     col1,col2 = st.columns(2, gap="large")
     with col1:
         produit_sel = st.selectbox("Produit *", [s["Produit"] for s in st.session_state.stock])
@@ -765,6 +787,7 @@ if menu == "Dashboard":
                                 pass
             vente = {"Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([f"{i['Produit']} x{i['Qte']}" for i in st.session_state.panier]), "Qte": sum(i["Qte"] for i in st.session_state.panier), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Lot": st.session_state.panier[0]["Lot"], "Client": client_nom, "Telephone": client_tel, "Lignes": list(st.session_state.panier)}
             st.session_state.ventes.append(vente)
+            sauvegarder_ventes()
             st.session_state.derniere_vente = vente
             for a in st.session_state.agents:
                 if a["Code"]==code_agent:
@@ -1641,12 +1664,14 @@ elif menu == "Compta Privee":
             ventes_jour = [v for v in st.session_state.ventes if today in v["Date"]]
             ca_jour = sum(v["Total"] for v in ventes_jour)
             st.markdown(f"""
+            <div styleSuite et fin du code — à coller juste après la ligne où ça s'était arrêté :
+
+```python
             <div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:18px'>
                 <p style='margin:0; font-weight:900; color:{VERT_FONCE}'>Rapport du {today}</p>
                 <p style='margin:6px 0 0 0; font-size:13px'>• Nombre de ventes aujourd'hui : <b>{len(ventes_jour)}</b><br>
                 - Chiffre d'affaires du jour : <b>{ca_jour} F CFA</b><br>
                 - Benefice jour (42%) : <b>{int(ca_jour*0.42)} F</b><br>
-                - Produits les plus vendus : <b```python
                 - Produits les plus vendus : <b>{', '.join(bilan_produit.index[:2]) if len(bilan_produit)>0 else 'Aucun'}</b><br>
                 - Top vendeur du jour : <b>{bilan_agent.index[0] if len(bilan_agent)>0 else 'Aucun'}</b><br>
                 - Stock critique (&lt;20) : <b>{len([s for s in st.session_state.stock if s['Stock']<20])} lots</b></p>
