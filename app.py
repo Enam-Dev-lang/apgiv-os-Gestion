@@ -86,6 +86,29 @@ def supa_delete(table, id_col, id_val):
     r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", timeout=15)
     r.raise_for_status()
     return True
+import json
+
+def charger_ventes():
+    try:
+        rows = supa_get("parametres")
+        for r in rows:
+            if r.get("cle") == "ventes_json":
+                return json.loads(r.get("valeur") or "[]")
+    except Exception:
+        pass
+    return []
+
+def sauvegarder_ventes():
+    try:
+        data = json.dumps(st.session_state.get("ventes", []), default=str)
+        rows = supa_get("parametres")
+        existe = any(r.get("cle") == "ventes_json" for r in rows)
+        if existe:
+            supa_update("parametres", "cle", "ventes_json", {"valeur": data})
+        else:
+            supa_insert("parametres", {"cle": "ventes_json", "valeur": data})
+    except Exception:
+        pass
 
 def charger_temoignages_supabase():
     try:
@@ -628,28 +651,6 @@ def detecter_anomalies_inventaire(df_stock):
         if stock_val < 0:
             anomalies.append({"Produit": nom, "Probleme": "Stock negatif", "Gravite": "Forte"})
     return anomalies
-
-def charger_ventes():
-    try:
-        rows = supa_get("parametres")
-        for r in rows:
-            if r.get("cle") == "ventes_json":
-                return json.loads(r.get("valeur") or "[]")
-    except Exception:
-        pass
-    return []
-
-def sauvegarder_ventes():
-    try:
-        data = json.dumps(st.session_state.get("ventes", []), default=str)
-        rows = supa_get("parametres")
-        existe = any(r.get("cle") == "ventes_json" for r in rows)
-        if existe:
-            supa_update("parametres", "cle", "ventes_json", {"valeur": data})
-        else:
-            supa_insert("parametres", {"cle": "ventes_json", "valeur": data})
-    except Exception:
-        pass
 
 with st.sidebar:
     if os.path.exists(LOGO_PATH):
