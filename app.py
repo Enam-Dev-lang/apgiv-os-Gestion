@@ -1,7 +1,7 @@
 # ============================================================
 # APGIV OS GESTION - V3 FINALE - CLIENTS + LIVRAISON + SUPABASE
 # UN SEUL FICHIER - A COLLER EN ENTIER DANS app.py
-# CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF Boss + Inventaire + Inventaire Auto
+# CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF PDG + Inventaire + Inventaire Auto
 # ============================================================
 import streamlit as st
 import pandas as pd
@@ -76,7 +76,7 @@ def charger_agents_supabase():
         rows = supa_get("agents")
         out = []
         for a in rows:
-            out.append({"id": a.get("id"), "Nom": a.get("nom",""), "Code": a.get("code",""), "Type": a.get("type_agent") or "MLM", "Niveau": a.get("niveau","Starter"), "Parrain": a.get("parrain","Boss"), "Telephone": a.get("telephone",""), "Boutique": a.get("boutique","—"), "Commission": a.get("commission_fcfa") or 0})
+            out.append({"id": a.get("id"), "Nom": a.get("nom",""), "Code": a.get("code",""), "Type": a.get("type_agent") or "MLM", "Niveau": a.get("niveau","Starter"), "Parrain": a.get("parrain","PDG"), "Telephone": a.get("telephone",""), "Boutique": a.get("boutique","—"), "Commission": a.get("commission_fcfa") or 0})
         return out
     except Exception:
         return []
@@ -1091,7 +1091,7 @@ elif menu == "Codes Agents":
             new_niveau = "Vendeur Boutique"
         else:
             new_boutique = "Siège Dékon"
-            new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["Boss"])
+            new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["PDG"])
             new_niveau = st.selectbox("Niveau", ["Starter", "Distributeur", "Leader"])
         if st.button("Attribuer Code", width='stretch'):
             if new_nom and new_code:
@@ -1161,7 +1161,7 @@ elif menu == "MLM & Reseau":
         if agents_mlm:
             agent_a_corriger = st.selectbox("Choisir l'agent à corriger *", [f"{a['Nom']} ({a['Code']})" for a in agents_mlm], key="mlm_corriger")
             a_sel = next(a for a in agents_mlm if f"{a['Nom']} ({a['Code']})" == agent_a_corriger)
-            nouveau_parrain = st.selectbox("Nouveau Parrain *", ["Boss"] + [a["Nom"] for a in agents_mlm if a["Nom"] != a_sel["Nom"]], index=0, key="mlm_parrain")
+            nouveau_parrain = st.selectbox("Nouveau Parrain *", ["PDG"] + [a["Nom"] for a in agents_mlm if a["Nom"] != a_sel["Nom"]], index=0, key="mlm_parrain")
             nouveau_niveau = st.selectbox("Nouveau Niveau *", ["Starter", "Distributeur", "Leader"], index=["Starter", "Distributeur", "Leader"].index(a_sel.get("Niveau", "Starter")) if a_sel.get("Niveau") in ["Starter", "Distributeur", "Leader"] else 0, key="mlm_niveau")
             nouveau_tel = st.text_input("Téléphone", value=a_sel.get("Telephone", ""), key="mlm_tel")
             if st.button("💾 Enregistrer la correction", width='stretch', key="mlm_save"):
@@ -1182,7 +1182,7 @@ elif menu == "MLM & Reseau":
         f_nom = st.text_input("Nom du filleul *", placeholder="Ex : Awa", key="mlm_f_nom")
         f_code = st.text_input("Code du filleul *", placeholder="Ex : APG-010", key="mlm_f_code")
         f_tel = st.text_input("Téléphone du filleul", placeholder="90 12 34 56", key="mlm_f_tel")
-        f_parrain = st.selectbox("Parrain du filleul *", ["Boss"] + [a["Nom"] for a in agents_mlm], key="mlm_f_parrain")
+        f_parrain = st.selectbox("Parrain du filleul *", ["PDG"] + [a["Nom"] for a in agents_mlm], key="mlm_f_parrain")
         f_niveau = st.selectbox("Niveau de départ *", ["Starter", "Distributeur"], key="mlm_f_niveau")
         if st.button("➕ Ajouter le filleul", width='stretch', type="primary", key="mlm_f_add"):
             if f_nom and f_code:
@@ -1445,7 +1445,7 @@ elif menu == "Comptabilite Centrale":
     if alertes:
         st.error(" | ".join(alertes))
     st.divider()
-    tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF Boss"])
+    tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
     with tabs[0]:
         if today_data["ouverture_par"]:
             st.success(f"Ouvert à {today_data['heure_ouverture']} par {today_data['ouverture_par']}")
@@ -1656,9 +1656,9 @@ elif menu == "Comptabilite Centrale":
 elif menu == "Compta Privee":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:900; font-size:15px; letter-spacing:0.6px">COMPTA PRIVEE - BILAN - RAPPORT</div></div>', unsafe_allow_html=True)
     if not st.session_state.auth_compta:
-        st.markdown(f"<div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:20px; text-align:center'><p style='font-weight:800; color:{VERT_FONCE}'>🔒 ACCES RESERVE BOSS</p><p style='font-size:12px; color:#667085'>Entrez le PIN Boss pour acceder au Bilan complet</p></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:20px; text-align:center'><p style='font-weight:800; color:{VERT_FONCE}'>🔒 ACCES RESERVE PDG</p><p style='font-size:12px; color:#667085'>Entrez le PIN PDG pour acceder au Bilan complet</p></div>", unsafe_allow_html=True)
         st.write("")
-        pin_input = st.text_input("PIN Boss", type="password", placeholder="••••")
+        pin_input = st.text_input("PIN PDG", type="password", placeholder="••••")
         col_p1, col_p2 = st.columns([2,1])
         with col_p1:
             if st.button("🔓 Deverrouiller Compta Privee", type="primary", width='stretch'):
@@ -1730,7 +1730,7 @@ elif menu == "Compta Privee":
         st.divider()
         c_sec1, c_sec2 = st.columns(2, gap="large")
         with c_sec1:
-            with st.expander("🔑 Modifier PIN Boss (Securite)"):
+            with st.expander("🔑 Modifier PIN PDG (Securite)"):
                 new_pin = st.text_input("Nouveau PIN", type="password", placeholder="Nouveau code")
                 if st.button("Changer PIN", type="primary"):
                     if new_pin and len(new_pin)>=4:
