@@ -1541,8 +1541,8 @@ elif menu == "Comptabilite Centrale":
                         save_caisse(all_data)
                         st.success("Caisse rouverte ! Tu peux refaire la clôture avec le bon montant.")
                         st.rerun()
-                    else:
-                        st.error("PIN incorrect")
+        else:
+            st.error("PIN incorrect")
             with st.form("cloture_form"):
                 user_clot = st.text_input("Qui clôture ? *")
                 c1, c2 = st.columns(2)
