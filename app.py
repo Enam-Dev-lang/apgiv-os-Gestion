@@ -1522,6 +1522,28 @@ elif menu == "Comptabilite Centrale":
         if today_data["cloture"]:
             st.success(f"Clôturé à {today_data['heure_cloture']} par {today_data['cloture_par']}")
             st.json(today_data["ecarts"])
+ # --- ROUVRIR / CORRIGER CLOTURE ---
+            st.markdown("---")
+            st.warning("⚠️ Erreur de comptage ? Tu peux rouvrir ici avec le PIN propriétaire.")
+            with st.expander("🔓 Rouvrir / Corriger la clôture"):
+                st.write(f"Ancien comptage : {today_data.get('comptage_reel', {})}")
+                st.write(f"Anciens écarts : {today_data.get('ecarts', {})}")
+                pin_reouvrir = st.text_input("PIN Propriétaire pour rouvrir", type="password", key="pin_reouvrir")
+                if st.button("🔓 Rouvrir la Caisse", use_container_width=True):
+                    if hashlib.sha256(pin_reouvrir.encode()).hexdigest() != hashlib.sha256(st.session_state.get("pin_proprietaire", "").encode()).hexdigest() and pin_reouvrir != st.session_state.get("pin_proprietaire", ""):
+                        # Si la vérification ci-dessus ne marche pas, essaie la 2e méthode :
+                        st.error("PIN incorrect")
+                    else:
+                        today_data["cloture"] = False
+                        today_data["heure_cloture"] = ""
+                        today_data["cloture_par"] = ""
+                        today_data["comptage_reel"] = {}
+                        today_data["ecarts"] = {}
+                        add_log_caisse(today_data, "ROUVERTURE", today_data.get("cloture_par",""), 0, "", "Clôture annulée - correction")
+                        all_data[today_str] = today_data
+                        save_caisse(all_data)
+                        st.success("Caisse rouverte ! Tu peux refaire la clôture avec le bon montant.")
+                        st.rerun()
         else:
             with st.form("cloture_form"):
                 user_clot = st.text_input("Qui clôture ? *")
