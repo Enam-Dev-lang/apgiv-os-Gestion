@@ -311,9 +311,8 @@ if 'auth_compta' not in st.session_state:
     st.session_state.auth_compta = False
 if 'derniere_vente' not in st.session_state:
     st.session_state.derniere_vente = None
-if 'tel_patron' not in st.session_state:
-    st.session_state.tel_patron = ""
-
+if 'tel_PDG' not in st.session_state:
+    st.session_state.tel_PDG = ""
 def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
@@ -1530,7 +1529,7 @@ elif menu == "Comptabilite Centrale":
                 st.write(f"Anciens écarts : {today_data.get('ecarts', {})}")
                 pin_reouvrir = st.text_input("PIN Propriétaire pour rouvrir", type="password", key="pin_reouvrir")
                 if st.button("🔓 Rouvrir la Caisse", use_container_width=True):
-                    if pin_reouvrir == st.session_state.get("pin_proprietaire", ""):   
+                    if pin_reouvrir == st.session_state.pin:  
                         today_data["cloture"] = False
                         today_data["heure_cloture"] = ""
                         today_data["cloture_par"] = ""
@@ -1595,14 +1594,14 @@ elif menu == "Comptabilite Centrale":
         else:
             if pin_view:
                 st.error("PIN incorrect")
-            st.info("PIN Boss actuel — même que Compta Privée")
+            st.info("PIN PDG actuel — même que Compta Privée")
     with tabs[5]:
-        st.markdown("**📄 Rapports PDF pour le Patron — Journalier / Mensuel / Annuel — Prêt à envoyer sur WhatsApp**")
+        st.markdown("**📄 Rapports PDF pour le PDG — Journalier / Mensuel / Annuel — Prêt à envoyer sur WhatsApp**")
         pin_rapport = st.text_input("PIN Propriétaire pour voir les rapports", type="password", key="pin_rapport")
         if hashlib.sha256(pin_rapport.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
             if pin_rapport:
                 st.error("PIN incorrect")
-            st.info("Entre le PIN Boss pour débloquer les rapports PDF.")
+            st.info("Entre le PIN PDG pour débloquer les rapports PDF.")
         else:
             st.success("Accès rapports débloqué")
             rc1, rc2, rc3 = st.columns(3)
@@ -1612,9 +1611,9 @@ elif menu == "Comptabilite Centrale":
                 ref_date_rapport = st.date_input("Date de référence *", value=date.today(), key="ref_date_rapport")
             with rc3:
                 auteur_rapport = st.text_input("Préparé par *", value=st.session_state.get("user", ""), key="auteur_rapport")
-            tel_patron_input = st.text_input("Numéro WhatsApp du Patron *", value=st.session_state.get("tel_patron", ""), placeholder="90 12 34 56", key="tel_patron_input")
-            if tel_patron_input:
-                st.session_state.tel_patron = tel_patron_input
+            tel_PDG_input = st.text_input("Numéro WhatsApp du PDG *", value=st.session_state.get("tel_PDG", ""), placeholder="90 12 34 56", key="tel_PDG_input")
+            if tel_PDG_input:
+                st.session_state.tel_PDG = tel_PDG_input
             stats_rapport = calculer_stats_periode(all_data, type_rapport, ref_date_rapport)
             k1, k2, k3, k4 = st.columns(4)
             with k1:
@@ -1630,7 +1629,7 @@ elif menu == "Comptabilite Centrale":
                 st.dataframe(pd.DataFrame(stats_rapport['lignes_jours']), use_container_width=True, hide_index=True)
             else:
                 st.info("Aucune activité enregistrée pour cette période dans la Caisse.")
-            if st.button("📄 Générer le Rapport PDF Patron", type="primary", use_container_width=True, key="btn_gen_rapport"):
+            if st.button("📄 Générer le Rapport PDF PDG", type="primary", use_container_width=True, key="btn_gen_rapport"):
                 chemin_pdf = generer_rapport_pdf_caisse(type_rapport, ref_date_rapport, stats_rapport, auteur_rapport)
                 if chemin_pdf:
                     st.session_state["dernier_rapport_pdf"] = chemin_pdf
@@ -1644,15 +1643,15 @@ elif menu == "Comptabilite Centrale":
                 t_rap = st.session_state.get("dernier_type_rapport", type_rapport)
                 nom_fichier = f"Rapport_{t_rap}_{s_rap['libelle'].replace('/','-')}_APGIV.pdf"
                 with open(st.session_state["dernier_rapport_pdf"], "rb") as f:
-                    st.download_button("📥 Télécharger le Rapport PDF Patron", data=f, file_name=nom_fichier, mime="application/pdf", use_container_width=True)
-                msg_wa = f"Bonjour Patron - Rapport {t_rap} APGIV - Comptabilite Centrale - Periode : {s_rap['libelle']} - Ventes : {s_rap['total_ventes']:,} F - Depenses : {s_rap['total_depenses']:,} F - Solde theorique : {s_rap['solde_theorique']:,} F - Benefice estime 42% : {s_rap['benefice_estime']:,} F - Jours actifs : {s_rap['nb_jours']} - Jours clotures : {s_rap['nb_clotures']} - PDF complet en piece jointe. L'Excellence au Naturel - APGIV"
+                    st.download_button("📥 Télécharger le Rapport PDF PDG", data=f, file_name=nom_fichier, mime="application/pdf", use_container_width=True)
+                msg_wa = f"Bonjour PDG - Rapport {t_rap} APGIV - Comptabilite Centrale - Periode : {s_rap['libelle']} - Ventes : {s_rap['total_ventes']:,} F - Depenses : {s_rap['total_depenses']:,} F - Solde theorique : {s_rap['solde_theorique']:,} F - Benefice estime 42% : {s_rap['benefice_estime']:,} F - Jours actifs : {s_rap['nb_jours']} - Jours clotures : {s_rap['nb_clotures']} - PDF complet en piece jointe. L'Excellence au Naturel - APGIV"
                 st.text_area("Message WhatsApp prêt à copier", value=msg_wa, height=110, key="msg_wa_rapport")
-                tel_p = nettoyer_numero_tel(st.session_state.get("tel_patron", ""))
+                tel_p = nettoyer_numero_tel(st.session_state.get("tel_PDG", ""))
                 if tel_p:
                     wa_rap = f"https://wa.me/{tel_p}?text={urllib.parse.quote(msg_wa)}"
-                    st.link_button(f"📱 Ouvrir WhatsApp du Patron ({st.session_state.get('tel_patron','')}) + coller le message", wa_rap, use_container_width=True)
+                    st.link_button(f"📱 Ouvrir WhatsApp du PDG ({st.session_state.get('tel_PDG','')}) + coller le message", wa_rap, use_container_width=True)
                 else:
-                    st.warning("Entre le numéro WhatsApp du Patron ci-dessus pour activer le bouton WhatsApp.")
+                    st.warning("Entre le numéro WhatsApp du PDG ci-dessus pour activer le bouton WhatsApp.")
 
 elif menu == "Compta Privee":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:900; font-size:15px; letter-spacing:0.6px">COMPTA PRIVEE - BILAN - RAPPORT</div></div>', unsafe_allow_html=True)
