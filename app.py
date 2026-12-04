@@ -778,7 +778,7 @@ if menu == "Dashboard":
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
         st.markdown("""
         <style>
-        /* SEULEMENT la partie blanche à droite = en NOIR */
+        /* SEULEMENT POUR LES RADIO BUTTONS DE TYPE DE VENTE */
         div[data-testid="stRadio"] * {
             color: black !important;
         }
