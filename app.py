@@ -1711,7 +1711,8 @@ elif menu == "Compta Privee":
                 st.dataframe(bilan_agent, width='stretch')
             st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">📦 INVENTAIRE AUTO - STOCK RESTANT + VALEUR</div></div>', unsafe_allow_html=True)
             df_inv = df_stock.copy()
-            df_inv["Valeur Stock"] = df_inv["Prix"]*df_inv["Stock"]
+            prix_col_inv = "Prix Unitaire" if "Prix Unitaire" in df_inv.columns else "Prix" if "Prix" in df_inv.columns else None
+            df_inv["Valeur Stock"] = df_inv[prix_col_inv]*df_inv["Stock"] if prix_col_inv else 0
             df_inv["Statut"] = df_inv["Stock"].apply(lambda x: "🔴 ALERTE" if x<20 else "🟢 OK")
             st.dataframe(df_inv[["Produit","Stock","Lot","Peremption","Valeur Stock","Statut"]], width='stretch', hide_index=True)
             st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">📝 RAPPORT AUTO JOURNALIER - {datetime.now().strftime("%d/%m/%Y")}</div></div>', unsafe_allow_html=True)
