@@ -64,12 +64,12 @@ def charger_produits_supabase():
         rows = supa_get("produits")
         out = []
         for p in rows:
-            out.append({"id": p.get("id"), "Produit": p.get("nom",""), "Prix": p.get("prix_fcfa",0), "Stock": p.get("stock_actuel") or 0, "Lot": p.get("lot") or "-", "Peremption": p.get("peremption") or "-", "Famille": p.get("famille") or ""})
+            out.append({"id": p.get("id"), "Produit": p.get("nom",""), "Prix Unitaire": p.get("prix_fcfa",0), "Prix Gros": p.get("prix_gros_fcfa", 0), "Stock": p.get("stock_actuel") or 0, "Lot": p.get("lot") or "-", "Peremption": p.get("peremption") or "-", "Famille": p.get("famille") or ""})
         if out:
             return out
     except Exception as e:
         st.warning(f"Supabase injoignable : {e}")
-    return [{"Produit": "Ango Power", "Prix": 14000, "Stock": 65, "Lot": "AP-25-01", "Peremption": "01/2027"}]
+    return [{"Produit": "Ango Power", "Prix Unitaire": 14000, "Prix Gros": 12000, "Stock": 65, "Lot": "AP-25-01", "Peremption": "01/2027"}]
 
 def charger_agents_supabase():
     try:
@@ -740,15 +740,17 @@ if menu == "Dashboard":
             prod_act = next(s for s in st.session_state.stock if f"{s['Produit']} (Stock : {s['Stock']})" == p_sel)
             a1, a2, a3 = st.columns(3)
             with a1:
-                nouveau_prix = st.number_input("Nouveau Prix", min_value=0, value=int(prod_act["Prix"]), key="act_prix")
+                nouveau_prix = st.number_input("Nouveau Prix Unitaire", min_value=0, value=int(prod_act["Prix Unitaire"]), key="act_prix")
+                nouveau_prix_gros = st.number_input("Nouveau Prix Gros", min_value=0, value=int(prod_act["Prix Gros"]), key="act_prix_gros")
             with a2:
                 nouveau_stock = st.number_input("Nouveau Stock", min_value=0, value=int(prod_act["Stock"]), key="act_stock_val")
             with a3:
                 st.write("")
                 if st.button("💾 Modifier ce produit", key="btn_mod_prod"):
                     if prod_act.get("id"):
-                        supa_update("produits", "id", prod_act["id"], {"prix_fcfa": int(nouveau_prix), "stock_actuel": int(nouveau_stock)})
-                    prod_act["Prix"] = int(nouveau_prix)
+                        supa_update("produits", "id", prod_act["id"], {"prix_fcfa": int(nouveau_prix), "prix_gros_fcfa": int(nouveau_prix_gros), "stock_actuel": int(nouveau_stock)})
+                    prod_act["Prix Unitaire"] = int(nouveau_prix)
+                    prod_act["Prix Gros"] = int(nouveau_prix_gros)
                     prod_act["Stock"] = int(nouveau_stock)
                     st.success(f"{prod_act['Produit']} modifié !")
                     st.rerun()
@@ -764,7 +766,8 @@ if menu == "Dashboard":
     with col1:
         produit_sel = st.selectbox("Produit *", [s["Produit"] for s in st.session_state.stock])
         prod_info = next(s for s in st.session_state.stock if s["Produit"]==produit_sel)
-        st.text_input("Prix Unitaire (auto)", value=f"{prod_info['Prix']} F", disabled=True)
+        st.text_input("Prix Unitaire (auto)", value=f"{prod_info['Prix Unitaire']} F", disabled=True)
+        st.text_input("Prix Gros (auto)", value=f"{prod_info['Prix Gros']} F", disabled=True)
         st.text_input("Lot (auto)", value=prod_info["Lot"], disabled=True)
         st.text_input("Peremption (auto)", value=prod_info["Peremption"], disabled=True)
         st.caption(f"Stock dispo pour {produit_sel} : {prod_info['Stock']} unites")
@@ -773,11 +776,13 @@ if menu == "Dashboard":
             st.error(f"Stock insuffisant ! Il ne reste que {prod_info['Stock']} pour {produit_sel}")
         mode_paiement = st.selectbox("Mode Paiement *", ["Espèces", "Mixx by Yas", "Flooz"])
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
+        type_vente = st.radio("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], horizontal=True)
+        prix_vente = prod_info["Prix Unitaire"] if "Détail" in type_vente else prod_info["Prix Gros"]
         if st.button("➕ Ajouter au panier", width='stretch'):
             if quantite > prod_info["Stock"]:
                 st.error("Stock insuffisant")
             else:
-                st.session_state.panier.append({"Produit": produit_sel, "Prix": prod_info["Prix"], "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
+                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prod_info["Prix Unitaire"], "Prix Gros": prod_info["Prix Gros"], "Prix Vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
                 st.success(f"{produit_sel} x{quantite} ajouté au panier")
                 st.rerun()
     with col2:
@@ -792,7 +797,7 @@ if menu == "Dashboard":
             client_nom = c_ex["Nom"]
             client_tel = st.text_input("Téléphone Client *", value=c_ex.get("Telephone",""))
             st.caption(f"Quartier : {c_ex.get('Quartier','')} - {c_ex.get('Ville','')}")
-        sous_total = sum(item["Prix"] * item["Qte"] for item in st.session_state.panier) if st.session_state.panier else 0
+        sous_total = sum(item.get("Prix Vente", item.get("Prix Unitaire", 0)) * item["Qte"] for item in st.session_state.panier) if st.session_state.panier else 0
         frais_liv, msg_liv = calculer_livraison(zone_sel, sous_total, st.session_state.zones)
         total_vente = sous_total + frais_liv
         st.markdown(f"<div style='background:white; border:2.5px solid {VERT}; border-radius:14px; padding:16px; text-align:center'><p style='margin:0; font-size:11px; font-weight:700'>TOTAL A PAYER</p><p style='margin:0; font-size:30px; font-weight:900; color:{VERT_FONCE}'>{total_vente} F</p><p style='margin:0; font-size:11px; color:#667085'>Produits : {sous_total} F + Livraison : {frais_liv} F</p><p style='margin:4px 0 0 0; font-size:11px; color:{VERT}; font-weight:700'>{msg_liv}</p></div>", unsafe_allow_html=True)
@@ -832,7 +837,7 @@ if menu == "Dashboard":
             try:
                 cmd = supa_insert("commandes", {"numero": f"APG-{datetime.now().strftime('%Y%m%d%H%M%S')}", "canal": "siege", "statut": "payee", "sous_total_fcfa": sous_total, "frais_livraison_fcfa": frais_liv, "total_fcfa": total_vente, "adresse": f"{client_nom} - {zone_sel}"})
                 for item in st.session_state.panier:
-                    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix"]})
+                    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix Vente"]})
                 supa_insert("paiements", {"commande_id": cmd["id"], "montant_fcfa": total_vente, "methode": mode_paiement, "reference": f"{code_agent}-{datetime.now().strftime('%H%M%S')}"})
             except Exception as e:
                 st.warning(f"Vente sauvée en local, Supabase : {e}")
@@ -925,14 +930,15 @@ elif menu == "Magasin & Restockage":
                         st.rerun()
     with tab3:
         n_nom = st.text_input("Nom du nouveau produit *")
-        n_prix = st.number_input("Prix FCFA *", min_value=100, value=10000, step=500)
+        n_prix = st.number_input("Prix Unitaire FCFA **", min_value=100, value=10000, step=500)
+        n_prix_gros = st.number_input("Prix Gros FCFA", min_value=100, value=8000, step=500)
         n_stock = st.number_input("Stock initial *", min_value=0, value=20)
         n_lot = st.text_input("Lot", placeholder="AP-25-01")
         n_peremption = st.text_input("Peremption", placeholder="01/2027")
         if st.button("Creer produit dans Supabase", type="primary"):
             if n_nom:
                 try:
-                    supa_insert("produits", {"nom": n_nom, "prix_fcfa": int(n_prix), "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True})
+                    supa_insert("produits", {"nom": n_nom, "prix_fcfa": int(n_prix), "prix_gros_fcfa": int(n_prix_gros), "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True})
                     st.session_state.stock = charger_produits_supabase()
                     st.success(f"{n_nom} cree dans Supabase !")
                     st.rerun()
