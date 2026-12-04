@@ -873,9 +873,6 @@ elif menu == "Magasin & Restockage":
     with tab2:
         r1,r2 = st.columns(2)
         with r1:
-            if st.session_state.get("msg_restock"):
-               st.success(st.session_state["msg_restock"])
-               st.session_state["msg_restock"] = ""
             restock_agent = st.text_input("Agent Restockage *")
             restock_code = st.text_input("Code *")
             fournisseur = st.text_input("Fournisseur *")
@@ -892,7 +889,7 @@ elif menu == "Magasin & Restockage":
                     if prod.get("id"):
                         supa_update_stock(prod["id"], prod["Stock"])
                         supa_update("produits", "id", prod["id"], {"lot": lot_restock})
-                        st.session_state["msg_restock"] = f"✅Restockage OK - {prod_restock} +{qte_restock} - Lot {lot_restock} sauvegardé sur Supabase"
+                        st.success(f"✅Restockage OK - {prod_restock} +{qte_restock} - Lot {lot_restock} sauvegardé sur Supabase")
                 except Exception as e:
                     st.error(f"❌ ERREUR SUPABASE : {e} - Le stock n'a PAS été sauvegardé sur Supabase, recommence.")
                     st.stop()
