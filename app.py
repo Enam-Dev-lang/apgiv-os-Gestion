@@ -1283,7 +1283,7 @@ elif menu == "Inventaire":
         st.subheader("1. Comptage physique")
         inventaire_rows = []
         for _, row in df_theo.iterrows():
-            inventaire_rows.append({"Produit": row.get("Produit", row.get("Nom", row.get("Nom Produit", "Inconnu"))), "Lot": row.get("Lot","-"), "Peremption": row.get("Peremption","-"), "Prix Achat": int(row["Prix"]), "Theorique": int(row["Stock"]), "Reel": int(row["Stock"]), "Etat": "Bon", "Raison ecart": ""})
+            inventaire_rows.append({"Produit": row.get("Produit", row.get("Nom", row.get("Nom Produit", "Inconnu"))), "Lot": row.get("Lot","-"), "Peremption": row.get("Peremption","-"), "Theorique": row.get("Stock", row.get("Theorique", 0)), "Reel": row.get("Stock", row.get("Theorique", 0)), "Prix": row.get("Prix Unitaire", row.get("Prix", 0)), "Theorique": int(row.get("Stock", 0)), "Reel": int(row.get("Stock", 0)), "Etat": "Bon", "Raison ecart": ""})
         df_edit = pd.DataFrame(inventaire_rows)
         edited = st.data_editor(df_edit, column_config={"Produit": st.column_config.TextColumn(disabled=True), "Lot": st.column_config.TextColumn(disabled=True), "Peremption": st.column_config.TextColumn(disabled=True), "Prix Achat": st.column_config.NumberColumn(disabled=True, format="%d F"), "Theorique": st.column_config.NumberColumn(disabled=True), "Reel": st.column_config.NumberColumn(min_value=0, step=1), "Etat": st.column_config.SelectboxColumn(options=["Bon", "Endommagé", "Ecran cassé", "Incomplet", "Volé", "Perdu"], required=True), "Raison ecart": st.column_config.TextColumn()}, hide_index=True, width='stretch', height=350, key="inventaire_editor")
         st.subheader("2. Validation et calcul")
