@@ -888,10 +888,10 @@ elif menu == "Magasin & Restockage":
                 try:
                     if prod.get("id"):
                         supa_update_stock(prod["id"], prod["Stock"])
+                        supa_update_stock("produits", "id", prod["id"], {"lot": lot_restock})
                 except Exception as e:
-                    st.warning(f"Restockage local OK, Supabase : {e}")
-            st.success("Restockage OK")
-            st.rerun()
+                    st.error(f"❌ ERREUR SUPABASE : {e} - Le stock n'a PAS été sauvegardé sur Supabase, recommence.")
+                    st.stop()
         st.divider()
         st.markdown("**✏ Modifier un lot / un restockage**")
         if st.session_state.stock:
