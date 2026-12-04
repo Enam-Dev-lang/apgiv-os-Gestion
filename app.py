@@ -1548,13 +1548,19 @@ elif menu == "Comptabilite Centrale":
     with tabs[3]:
         if today_data["cloture"]:
             st.success(f"Clôturé à {today_data['heure_cloture']} par {today_data['cloture_par']}")
-            st.json(today_data["ecarts"])
+            _ec = today_data.get("ecarts", {}) or {}
+            _e1, _e2, _e3, _e4 = st.columns(4)
+            _e1.metric("💵 Écart Espèces", f"{int(_ec.get('Espèces', 0)):,} F")
+            _e2.metric("📱 Écart Flooz", f"{int(_ec.get('Flooz', 0)):,} F")
+            _e3.metric("📱 Écart TMoney", f"{int(_ec.get('TMoney', 0)):,} F")
+            _e4.metric("📱 Écart Mixx", f"{int(_ec.get('Mixx', 0)):,} F")
+            st.caption(f"Total écarts : {int(sum(_ec.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
             # --- ROUVRIR / CORRIGER CLOTURE ---
             st.markdown("---")
             st.warning("⚠️ Erreur de comptage ? Tu peux rouvrir ici avec le PIN propriétaire.")
             with st.expander("🔓 Rouvrir / Corriger la clôture"):
-                st.write(f"Ancien comptage : {today_data.get('comptage_reel', {})}")
-                st.write(f"Anciens écarts : {today_data.get('ecarts', {})}")
+                st.caption(f"Ancien comptage total : {int(sum(today_data.get('comptage_reel', {}).values())):,} F")
+                st.caption(f"Anciens écarts total : {int(sum(today_data.get('ecarts', {}).values())):,} F")
                 pin_reouvrir = st.text_input("PIN Propriétaire pour rouvrir", type="password", key="pin_reouvrir")
                 if st.button("🔓 Rouvrir la Caisse", use_container_width=True):
                     if pin_reouvrir == st.session_state.pin:  
