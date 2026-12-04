@@ -725,7 +725,7 @@ if menu == "Dashboard":
     with k1:
         st.markdown(f"""<div class="kpi-card kpi-ventes"><div class="kpi-icon kpi-icon-ventes">📅</div><div style="flex:1"><div style="font-size:12px; font-weight:700">VENTES JOUR</div><div style="font-size:28px; font-weight:900">{len(ventes_jour)}</div><div style="font-size:12px; color:{OR}; font-weight:700">● Temps reel</div></div></div>""", unsafe_allow_html=True)
     with k2:
-        alerte = len([s for s in st.session_state.stock if s['Stock']<20])
+        alerte = len([s for s in st.session_state.stock if s.get("Stock", 0)<20])
         st.markdown(f"""<div class="kpi-card kpi-alerte"><div class="kpi-icon kpi-icon-alerte">⚠</div><div style="flex:1"><div style="font-size:12px; font-weight:700">STOCK ALERTE</div><div style="font-size:26px; font-weight:900">{alerte} Lots</div><div style="font-size:12px; color:#EF4444; font-weight:700">● Action requise</div></div></div>""", unsafe_allow_html=True)
     with k3:
         st.markdown(f"""<div class="kpi-card kpi-top"><div class="kpi-icon kpi-icon-top">🏆</div><div style="flex:1"><div style="font-size:12px; font-weight:700">AGENT TOP JOUR</div><div style="font-size:22px; font-weight:900">{top_jour_nom}</div><div style="font-size:12px; color:{VERT}; font-weight:700">★ Meilleur aujourd'hui</div></div></div>""", unsafe_allow_html=True)
@@ -735,9 +735,9 @@ if menu == "Dashboard":
     st.dataframe(df_stock, width='stretch', hide_index=True, height=220)
     st.markdown("**✏ Agir sur un produit**")
     if st.session_state.stock:
-        p_sel = st.selectbox("Choisir un produit :", ["-- Choisir --"] + [f"{s['Produit']} (Stock : {s['Stock']})" for s in st.session_state.stock], key="act_stock")
+        p_sel = st.selectbox("Choisir un produit :", ["-- Choisir --"] + [f"{s['Produit']} (Stock : {s.get("Stock", 0)})" for s in st.session_state.stock], key="act_stock")
         if p_sel != "-- Choisir --":
-            prod_act = next(s for s in st.session_state.stock if f"{s['Produit']} (Stock : {s['Stock']})" == p_sel)
+            prod_act = next(s for s in st.session_state.stock if f"{s['Produit']} (Stock : {s.get("Stock", 0)})" == p_sel)
             a1, a2, a3 = st.columns(3)
             with a1:
                 nouveau_prix = st.number_input("Nouveau Prix Unitaire", min_value=0, value=int(prod_act["Prix Unitaire"]), key="act_prix")
@@ -1680,7 +1680,7 @@ elif menu == "Compta Privee":
             st.caption("PIN par defaut: 1234")
     else:
         total_ca = sum(v["Total"] for v in st.session_state.ventes) if st.session_state.ventes else 0
-        valeur_stock = sum(s['Prix']*s['Stock'] for s in st.session_state.stock)
+        valeur_stock = sum(s.get("Prix Unitaire", s.get("Prix", 0))*s.get("Stock", 0) for s in st.session_state.stock)
         benefice = int(total_ca*0.42)
         c1,c2,c3 = st.columns(3, gap="medium")
         with c1:
@@ -1688,7 +1688,7 @@ elif menu == "Compta Privee":
         with c2:
             st.markdown(f"<div style='background:white; border-left:6px solid #F97316; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:700; color:#667085'>VALEUR STOCK</p><p style='margin:4px 0 0 0; font-size:26px; font-weight:900; color:{VERT_FONCE}'>{valeur_stock} F</p><p style='margin:4px 0 0 0; font-size:11px; color:#F97316'>● Inventaire auto</p></div>", unsafe_allow_html=True)
         with c3:
-            st.markdown(f"<div style='background:white; border-left:6px solid {OR}; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:700; color:#667085'>BENEFICE (42%)</p><p style='margin:4px 0 0 0; font-size:26px; font-weight:900; color:{VERT_FONCE}'>{benefice} F</p><p style='margin:4px 0 0 0; font-size:11px; color:{OR}'>● Marge nette</p></div>", unsafe_allow_html=True)
+            st.markdown(f"<div style='background:white; border-left:6px solid {OR}; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:7<PASSWORD>; color:#667<PASSWORD>'>BENEFICE (42%)</p><p style='margin:4px <PASSWORD>; font-size:26px; font-weight:9<PASSWORD>; color:{VERT_FONCE}'>{benefice} F</p><p style='margin:4px <PASSWORD>; font-size:11px; color:{OR}'>● Marge nette</p></div>", unsafe_allow_html=True)
         st.write("")
         if st.session_state.ventes:
             df_v = pd.DataFrame(st.session_state.ventes)
@@ -1726,7 +1726,7 @@ elif menu == "Compta Privee":
                 - Benefice jour (42%) : <b>{int(ca_jour*0.42)} F</b><br>
                 - Produits les plus vendus : <b>{', '.join(bilan_produit.index[:2]) if len(bilan_produit)>0 else 'Aucun'}</b><br>
                 - Top vendeur du jour : <b>{bilan_agent.index[0] if len(bilan_agent)>0 else 'Aucun'}</b><br>
-                - Stock critique (&lt;20) : <b>{len([s for s in st.session_state.stock if s['Stock']<20])} lots</b></p>
+                - Stock critique (&lt;20) : <b>{len([s for s in st.session_state.stock if s.get("Stock", 0)<20])} lots</b></p>
             </div>
             """, unsafe_allow_html=True)
             st.write("")
