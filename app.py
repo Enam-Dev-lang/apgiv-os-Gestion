@@ -663,8 +663,8 @@ def detecter_anomalies_inventaire(df_stock):
         nom = str(r["Produit"])
         lot = str(r.get("Lot", "-"))
         perm = str(r.get("Peremption", "-"))
-        stock_val = int(r["Stock"])
-        prix_val = int(r["Prix"])
+        stock_val = int(r.get("Stock", 0))
+        prix_val = int(r.get("Prix Unitaire", r.get("Prix", 0)))
         if lot == "-" or lot == "" or lot.lower() == "nan":
             anomalies.append({"Produit": nom, "Probleme": "Pas de Lot", "Gravite": "Faible"})
         if perm == "-" or perm == "" or perm.lower() == "nan":
