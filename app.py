@@ -1349,7 +1349,9 @@ elif menu == "Inventaire":
         st.caption("Le systeme compare automatiquement ton stock theorique avec la realite")
         df_auto = pd.DataFrame(st.session_state.stock)
         stock_theo_total = int(df_auto["Stock"].sum()) if len(df_auto) else 0
-        valeur_theo_auto = int((df_auto["Prix"] * df_auto["Stock"]).sum()) if len(df_auto) else 0
+        
+        prix_col_auto = "Prix Unitaire" if "Prix Unitaire" in df_auto.columns else "Prix" if "Prix" in df_auto.columns else None
+        valeur_theo_auto = int((df_auto[prix_col_auto] * df_auto["Stock"]).sum()) if len(df_auto) and prix_col_auto else 0
         avec_fiche = 0
         for _, r in df_auto.iterrows():
             if str(r.get("Lot", "-")) != "-" and str(r.get("Peremption", "-")) != "-":
@@ -1392,7 +1394,7 @@ elif menu == "Inventaire":
             else:
                 lignes_auto = []
                 for _, r in df_auto.iterrows():
-                    lignes_auto.append({"Produit": r["Produit"], "Lot": r.get("Lot", "-"), "Peremption": r.get("Peremption", "-"), "Prix Achat": int(r["Prix"]), "Theorique": int(r["Stock"]), "Reel": int(r["Stock"]), "Etat": "Bon", "Raison ecart": "Auto - Flash"})
+                    lignes_auto.append({"Produit": r.get("Produit", r.get("Nom", r.get("Nom Produit", "Inconnu"))), "Lot": r.get("Lot", "-"), "Peremption": r.get("Peremption", "-"), "Prix Achat": int(r.get("Prix", 0)), "Theorique": int(r.get("Stock", 0)), "Reel": int(r.get("Stock", 0)), "Etat": "Bon", "Raison ecart": "Auto - Flash"})
                 save_historique_inventaire({"date": str(date.today()), "heure": datetime.now().strftime("%H:%M:%S"), "par": user_auto, "type": "Auto Flash", "manquants": 0, "endommages": 0, "perte": 0, "details": lignes_auto})
                 st.success("Inventaire Auto valide - Tout le stock theorique est confirme present : " + str(stock_theo_total) + " unites")
                 st.balloons()
