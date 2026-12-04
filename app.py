@@ -1405,7 +1405,19 @@ elif menu == "Inventaire":
         if hist:
             st.dataframe(pd.DataFrame([{"Date": h["date"], "Heure": h.get("heure",""), "Par": h["par"], "Type": h.get("type", "Manuel"), "Manquants": h["manquants"], "Endommages": h.get("endommages", 0), "Perte": h["perte"]} for h in hist[-20:]]), width='stretch', hide_index=True)
             if st.button("Voir le dernier detail complet"):
-                st.json(hist[-1].get("details", []))
+                _details = hist[-1].get("details", [])
+                if _details:
+                    _df_det = pd.DataFrame(_details)
+                    # On renomme pour affichage PRO
+                    _df_det = _df_det.rename(columns={"Produit":"Produit","Theorique":"Théorique","Reel":"Réel","Prix":"Prix (F)","Etat":"État","Raison ecart":"Raison écart"})
+                    _c1, _c2, _c3 = st.columns(3)
+                    _c1.metric("Produits comptés", len(_df_det))
+                    _c2.metric("Ecarts", 0)
+                    _c3.metric("Produits", len(_df_det))
+                    st.dataframe(_df_det, use_container_width=True, hide_index=True)
+                else:
+                    st.info("Aucun détail pour cet inventaire.")
+
         else:
             st.info("Aucun historique")
     with tab_params:
@@ -1458,7 +1470,14 @@ elif menu == "Comptabilite Centrale":
     with tabs[0]:
         if today_data["ouverture_par"]:
             st.success(f"Ouvert à {today_data['heure_ouverture']} par {today_data['ouverture_par']}")
-            st.json(today_data["ouverture"])
+            _ouv = today_data.get("ouverture", {}) or {}
+            _o1, _o2, _o3, _o4 = st.columns(4)
+            _o1.metric("💵 Espèces", f"{int(_ouv.get('Espèces', 0)):,} F")
+            _o2.metric("📱 Flooz", f"{int(_ouv.get('Flooz', 0)):,} F")
+            _o3.metric("📱 TMoney", f"{int(_ouv.get('TMoney', 0)):,} F")
+            _o4.metric("📱 Mixx", f"{int(_ouv.get('Mixx', 0)):,} F")
+            st.caption(f"Total ouverture : {int(sum(_ouv.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
+
         else:
             with st.form("ouverture"):
                 c1, c2 = st.columns(2)
