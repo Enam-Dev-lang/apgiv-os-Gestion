@@ -776,7 +776,7 @@ if menu == "Dashboard":
             st.error(f"Stock insuffisant ! Il ne reste que {prod_info['Stock']} pour {produit_sel}")
         mode_paiement = st.selectbox("Mode Paiement *", ["Espèces", "Mixx by Yas", "Flooz"])
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
-        type_vente = st.segmented_control("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], horizontal=True)
+        type_vente = st.segmented_control("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], default="Détail - Prix Unitaire")
         prix_vente = prod_info["Prix Unitaire"] if "Détail" in type_vente else prod_info["Prix Gros"]
         if st.button("➕ Ajouter au panier", width='stretch'):
             if quantite > prod_info["Stock"]:
