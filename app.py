@@ -1272,7 +1272,8 @@ elif menu == "Inventaire":
             st.error("Aucun stock trouvé")
             st.stop()
         df_theo = pd.DataFrame(st.session_state.stock)
-        valeur_theo = int((df_theo["Prix"] * df_theo["Stock"]).sum()) if len(df_theo) else 0
+        prix_col = "Prix Unitaire" if "Prix Unitaire" in df_theo.columns else "Prix" if "Prix" in df_theo.columns else None
+        valeur_theo = int((df_theo[prix_col] * df_theo["Stock"]).sum()) if len(df_theo) and prix_col else 0
         st.info(f"Theorique : {len(df_theo)} produits | Stock total : {int(df_theo['Stock'].sum())} unites | Valeur : {valeur_theo:,} F")
         seuil_bas = st.slider("Seuil alerte stock bas par produit", 1, 50, 20)
         faibles = df_theo[df_theo["Stock"] <= seuil_bas]
