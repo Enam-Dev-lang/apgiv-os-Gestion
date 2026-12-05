@@ -954,27 +954,41 @@ elif menu == "Clients & Livraison":
     with t1:
         st.dataframe(pd.DataFrame(st.session_state.clients), width='stretch', hide_index=True)
         st.divider()
-        st.markdown("**✏ Agir sur un client**")
+        st.markdown("**— Agir sur un client**")
         if st.session_state.clients:
-            c_sel = st.selectbox("Choisir un client :", ["-- Choisir --"] + [f"{c['Nom']} ({c.get('Telephone','')})" for c in st.session_state.clients], key="act_client")
+            c_sel = st.selectbox("Choisir un client :", ["-- Choisir --"] + [f"{c['Nom']} ({c.get('Telephone','')})" for c in st.session_state.clients])
             if c_sel != "-- Choisir --":
                 cli_act = next(c for c in st.session_state.clients if f"{c['Nom']} ({c.get('Telephone','')})" == c_sel)
                 cc1, cc2 = st.columns(2)
                 with cc1:
+                    mod_nom = st.text_input("Nom", value=cli_act.get("Nom",""))
+                    mod_tel = st.text_input("Nouveau Téléphone", value=cli_act.get("Telephone",""))
+                    mod_pays = st.selectbox("Pays", ["Togo", "Benin", "Ghana", "Cote d'Ivoire", "Nigeria", "Cameroun", "Senegal", "France", "Belgique", "Canada", "USA", "Autre"], index=(["Togo", "Benin", "Ghana", "Cote d'Ivoire", "Nigeria", "Cameroun", "Senegal", "France", "Belgique", "Canada", "USA", "Autre"].index(cli_act.get("Pays","Togo")) if cli_act.get("Pays","Togo") in ["Togo", "Benin", "Ghana", "Cote d'Ivoire", "Nigeria", "Cameroun", "Senegal", "France", "Belgique", "Canada", "USA", "Autre"] else 0))
+                with cc2:
+                    if mod_pays == "Togo":
+                        villes_togo = ["Lome", "Atakpame", "Kara", "Sokode", "Dapaong", "Kpalime", "Tsevie", "Aného", "Sotouboua", "Bassar"]
+                        mod_ville = st.selectbox("Ville", villes_togo, index=(villes_togo.index(cli_act.get("Ville","Lome")) if cli_act.get("Ville","Lome") in villes_togo else 0))
+                        mod_commune = ""
+                    else:
+                        mod_ville = st.text_input("Ville", value=cli_act.get("Ville",""))
+                        mod_commune = st.text_input("Commune", value=cli_act.get("Commune",""))
+                    mod_quartier = st.text_input("Quartier", value=cli_act.get("Quartier",""))
+                    mod_type = st.selectbox("Type", ["particulier", "distributeur", "revendeur", "grossiste"], index=(["particulier", "distributeur", "revendeur", "grossiste"].index(cli_act.get("Type","particulier")) if cli_act.get("Type","particulier") in ["particulier", "distributeur", "revendeur", "grossiste"] else 0))
+                cb1, cb2 = st.columns(2)
+                with cb1:
+                    if st.button("💾 Enregistrer les modifications", key="btn_mod_client", type="primary", width='stretch'):
+                        if cli_act.get("id"):
+                            supa_update("clients", "id", cli_act["id"], {"nom": mod_nom, "telephone": mod_tel, "pays": mod_pays, "ville": mod_ville, "commune": mod_commune, "quartier": mod_quartier, "type": mod_type})
+                            st.session_state.clients = charger_clients_supabase()
+                            st.success(f"{mod_nom} modifié !")
+                            st.rerun()
+                with cb2:
                     if st.button("🗑 Supprimer ce client", key="btn_del_client"):
                         if cli_act.get("id"):
                             supa_delete("clients", "id", cli_act["id"])
-                        st.session_state.clients = [c for c in st.session_state.clients if c["Nom"] != cli_act["Nom"]]
-                        st.success(f"{cli_act['Nom']} supprimé !")
-                        st.rerun()
-                with cc2:
-                    nouveau_tel_cli = st.text_input("Nouveau Téléphone", value=cli_act.get("Telephone",""), key="act_tel_client")
-                    if st.button("💾 Modifier téléphone", key="btn_mod_client"):
-                        if cli_act.get("id"):
-                            supa_update("clients", "id", cli_act["id"], {"telephone": nouveau_tel_cli})
-                        cli_act["Telephone"] = nouveau_tel_cli
-                        st.success("Téléphone modifié !")
-                        st.rerun()
+                            st.session_state.clients = [c for c in st.session_state.clients if c.get("id") != cli_act["id"]]
+                            st.success(f"{cli_act['Nom']} supprimé !")
+                            st.rerun()
         st.markdown("**✏ Agir sur une zone de livraison**")
         if st.session_state.zones:
             z_sel = st.selectbox("Choisir une zone :", ["-- Choisir --"] + [z["Nom"] for z in st.session_state.zones], key="act_zone")
