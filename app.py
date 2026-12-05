@@ -1201,20 +1201,34 @@ elif menu == "MLM & Reseau":
     st.divider()
     g1, g2 = st.columns(2)
     with g1:
-        st.markdown("**✏ 1. Corriger un agent MLM**")
+        st.markdown("**— 1. Corriger un agent MLM**")
         if agents_mlm:
-            agent_a_corriger = st.selectbox("Choisir l'agent à corriger *", [f"{a['Nom']} ({a['Code']})" for a in agents_mlm], key="mlm_corriger")
+            agent_a_corriger = st.selectbox("Choisir l'agent à corriger *", [f"{a['Nom']} ({a['Code']})" for a in agents_mlm], key="mlm_corr_sel")
             a_sel = next(a for a in agents_mlm if f"{a['Nom']} ({a['Code']})" == agent_a_corriger)
-            nouveau_parrain = st.selectbox("Nouveau Parrain *", ["PDG"] + [a["Nom"] for a in agents_mlm if a["Nom"] != a_sel["Nom"]], index=0, key="mlm_parrain")
-            nouveau_niveau = st.selectbox("Nouveau Niveau *", ["Starter", "Distributeur", "Leader"], index=["Starter", "Distributeur", "Leader"].index(a_sel.get("Niveau", "Starter")) if a_sel.get("Niveau") in ["Starter", "Distributeur", "Leader"] else 0, key="mlm_niveau")
-            nouveau_tel = st.text_input("Téléphone", value=a_sel.get("Telephone", ""), key="mlm_tel")
+            mc1, mc2 = st.columns(2)
+            with mc1:
+                mod_nom_mlm = st.text_input("Nom", value=a_sel.get("Nom",""), key="mlm_corr_nom")
+                mod_code_mlm = st.text_input("Code", value=a_sel.get("Code",""), key="mlm_corr_code")
+                mod_tel_mlm = st.text_input("Téléphone", value=a_sel.get("Telephone",""), key="mlm_corr_tel")
+                mod_type_mlm = st.selectbox("Type", ["MLM", "Boutique"], index=(["MLM", "Boutique"].index(a_sel.get("Type","MLM")) if a_sel.get("Type","MLM") in ["MLM", "Boutique"] else 0), key="mlm_corr_type")
+            with mc2:
+                niveaux_mlm = ["Starter", "Distributeur", "Leader", "Bronze", "Argent", "Or", "Diamant"]
+                mod_niveau_mlm = st.selectbox("Nouveau Niveau *", niveaux_mlm, index=(niveaux_mlm.index(a_sel.get("Niveau","Starter")) if a_sel.get("Niveau","Starter") in niveaux_mlm else 0), key="mlm_corr_niveau")
+                mod_parrain_mlm = st.selectbox("Nouveau Parrain *", ["PDG"] + [a["Nom"] for a in agents_mlm], index=(["PDG"] + [a["Nom"] for a in agents_mlm].index(a_sel.get("Parrain","PDG")) if a_sel.get("Parrain","PDG") in ["PDG"] + [a["Nom"] for a in agents_mlm] else 0), key="mlm_corr_parrain")
+                mod_boutique_mlm = st.text_input("Boutique", value=a_sel.get("Boutique",""), key="mlm_corr_boutique")
+                mod_comm_mlm = st.number_input("Commission", value=float(a_sel.get("Commission", 0) or 0), key="mlm_corr_comm")
             if st.button("💾 Enregistrer la correction", width='stretch', key="mlm_save"):
                 try:
                     if a_sel.get("id"):
-                        supa_update("agents", "id", a_sel["id"], {"parrain": nouveau_parrain, "niveau": nouveau_niveau, "telephone": nouveau_tel})
-                    a_sel["Parrain"] = nouveau_parrain
-                    a_sel["Niveau"] = nouveau_niveau
-                    a_sel["Telephone"] = nouveau_tel
+                        supa_update("agents", "id", a_sel["id"], {"nom": mod_nom_mlm, "code": mod_code_mlm, "telephone": mod_tel_mlm, "type": mod_type_mlm, "niveau": mod_niveau_mlm, "parrain": mod_parrain_mlm, "boutique": mod_boutique_mlm, "commission": mod_comm_mlm})
+                    a_sel["Nom"] = mod_nom_mlm
+                    a_sel["Code"] = mod_code_mlm
+                    a_sel["Telephone"] = mod_tel_mlm
+                    a_sel["Type"] = mod_type_mlm
+                    a_sel["Niveau"] = mod_niveau_mlm
+                    a_sel["Parrain"] = mod_parrain_mlm
+                    a_sel["Boutique"] = mod_boutique_mlm
+                    a_sel["Commission"] = mod_comm_mlm
                     st.success(f"{a_sel['Nom']} corrigé")
                     st.rerun()
                 except Exception as e:
