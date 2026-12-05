@@ -1053,20 +1053,36 @@ elif menu == "Codes Agents":
     with tab_tous:
         st.dataframe(pd.DataFrame(st.session_state.agents), width='stretch', hide_index=True)
         st.caption("Boutique = vend au siège, pas de parrain, pas de filleuls. MLM = parrain + filleuls + niveau.")
-        st.markdown("**✏ Modifier un code**")
+        st.markdown("**— Modifier un code**")
         if st.session_state.agents:
-            a_mod = st.selectbox("Choisir un agent à modifier :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="mod_agent_tous")
+            a_mod = st.selectbox("Choisir un agent à modifier :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="mod_agent_sel")
             if a_mod != "-- Choisir --":
                 ag_act = next(a for a in st.session_state.agents if f"{a['Nom']} ({a['Code']})" == a_mod)
-                nouveau_code = st.text_input("Nouveau Code", value=ag_act["Code"], key="mod_code_agent")
-                nouveau_niveau_ag = st.selectbox("Nouveau Niveau", ["Starter", "Distributeur", "Leader", "Vendeur Boutique"], index=0, key="mod_niveau_agent")
+                m1, m2 = st.columns(2)
+                with m1:
+                    mod_nom_ag = st.text_input("Nom", value=ag_act.get("Nom",""), key="mod_ag_nom")
+                    mod_code_ag = st.text_input("Nouveau Code", value=ag_act.get("Code",""), key="mod_ag_code")
+                    mod_tel_ag = st.text_input("Téléphone", value=ag_act.get("Telephone",""), key="mod_ag_tel")
+                    mod_type_ag = st.selectbox("Type", ["Boutique", "MLM"], index=(["Boutique", "MLM"].index(ag_act.get("Type","Boutique")) if ag_act.get("Type","Boutique") in ["Boutique", "MLM"] else 0), key="mod_ag_type")
+                with m2:
+                    niveaux = ["Starter", "Distributeur", "Vendeur Boutique", "Bronze", "Argent", "Or", "Diamant"]
+                    mod_niveau_ag = st.selectbox("Nouveau Niveau", niveaux, index=(niveaux.index(ag_act.get("Niveau","Starter")) if ag_act.get("Niveau","Starter") in niveaux else 0), key="mod_ag_niveau")
+                    mod_parrain_ag = st.text_input("Parrain", value=ag_act.get("Parrain",""), key="mod_ag_parrain")
+                    mod_boutique_ag = st.text_input("Boutique", value=ag_act.get("Boutique",""), key="mod_ag_boutique")
+                    mod_comm_ag = st.number_input("Commission", value=float(ag_act.get("Commission", 0) or 0), key="mod_ag_comm")
                 if st.button("💾 Modifier cet agent", key="btn_mod_agent_tous"):
                     if ag_act.get("id"):
-                        supa_update("agents", "id", ag_act["id"], {"code": nouveau_code, "niveau": nouveau_niveau_ag})
-                    ag_act["Code"] = nouveau_code
-                    ag_act["Niveau"] = nouveau_niveau_ag
-                    st.success(f"{ag_act['Nom']} modifié !")
-                    st.rerun()
+                        supa_update("agents", "id", ag_act["id"], {"nom": mod_nom_ag, "code": mod_code_ag, "telephone": mod_tel_ag, "type": mod_type_ag, "niveau": mod_niveau_ag, "parrain": mod_parrain_ag, "boutique": mod_boutique_ag, "commission": mod_comm_ag})
+                        ag_act["Nom"] = mod_nom_ag
+                        ag_act["Code"] = mod_code_ag
+                        ag_act["Telephone"] = mod_tel_ag
+                        ag_act["Type"] = mod_type_ag
+                        ag_act["Niveau"] = mod_niveau_ag
+                        ag_act["Parrain"] = mod_parrain_ag
+                        ag_act["Boutique"] = mod_boutique_ag
+                        ag_act["Commission"] = mod_comm_ag
+                        st.success(f"{ag_act['Nom']} modifié !")
+                        st.rerun()
         st.divider()
         st.markdown("**🗑 Supprimer un code de test**")
         if st.session_state.agents:
