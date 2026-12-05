@@ -1041,6 +1041,7 @@ elif menu == "Clients & Livraison":
 elif menu == "Codes Agents":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">CODES AGENTS - VENDEURS BOUTIQUE + AGENTS MLM</div></div>', unsafe_allow_html=True)
     boutique = [a for a in st.session_state.agents if (a.get("Type") or "MLM") == "Boutique"]
+    boutique_aff = [{k: v for k, v in a.items() if k != "Commission"} for a in boutique]
     mlm = [a for a in st.session_state.agents if (a.get("Type") or "MLM") == "MLM"]
     cb1, cb2, cb3 = st.columns(3)
     with cb1:
@@ -1098,9 +1099,9 @@ elif menu == "Codes Agents":
                 st.success(f"{a_del['Nom']} supprimé !")
                 st.rerun()
     with tab_boutique:
-        st.markdown("**Vendeurs Boutique — vente au siège Dékon, commission 10% sur ses ventes directes**")
+        st.markdown("**Vendeurs Boutique — vente au siège Dékon, ventes directe sans commission MLM**")
         if boutique:
-            st.dataframe(pd.DataFrame(boutique), width='stretch', hide_index=True)
+            st.dataframe(pd.DataFrame(boutique_aff), width='stretch', hide_index=True)
         else:
             st.info("Aucun vendeur boutique pour le moment.")
     with tab_mlm:
