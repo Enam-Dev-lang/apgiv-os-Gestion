@@ -995,14 +995,20 @@ elif menu == "Clients & Livraison":
         with c1:
             cl_nom = st.text_input("Nom client *")
             cl_tel = st.text_input("Telephone *", placeholder="90 12 34 56")
+            cl_pays = st.selectbox("Pays", ["Togo", "Benin", "Ghana", "Cote d'Ivoire", "Nigeria", "Cameroun", "Senegal", "France", "Belgique", "Canada", "USA", "Autre"], index=0)
+            if cl_pays == "Togo":
+                cl_ville = st.selectbox("Ville", ["Lome", "Atakpame", "Kara", "Sokode", "Dapaong", "Kpalime", "Tsevie", "Aného", "Sotouboua", "Bassar"])
+                cl_commune = ""
+            else:
+                cl_ville = st.text_input("Ville", placeholder="Ex : Cotonou / Paris / Accra")
+                cl_commune = st.text_input("Commune", placeholder="Ex : Cocody / Plateau")
             cl_quartier = st.text_input("Quartier", placeholder="Agoe")
         with c2:
-            cl_ville = st.selectbox("Ville", ["Lome", "Atakpame", "Kara", "Sokode", "Dapaong", "Kpalime", "Autre"])
             cl_type = st.selectbox("Type", ["particulier", "distributeur", "revendeur", "grossiste"])
             if st.button("Creer Client", type="primary", width='stretch'):
                 if cl_nom and cl_tel:
                     try:
-                        supa_insert("clients", {"nom": cl_nom, "telephone": cl_tel, "quartier": cl_quartier, "ville": cl_ville, "type": cl_type})
+                        supa_insert("clients", {"nom": cl_nom, "telephone": cl_tel, "pays": cl_pays, "ville": cl_ville, "commune": cl_commune, "quartier": cl_quartier, "type": cl_type})
                         st.session_state.clients = charger_clients_supabase()
                         st.success(f"Client {cl_nom} cree !")
                         st.rerun()
@@ -1010,6 +1016,7 @@ elif menu == "Clients & Livraison":
                         st.error(f"Erreur : {e}")
                 else:
                     st.error("Nom + Telephone obligatoires")
+
         st.divider()
         st.markdown("**Simulateur livraison**")
         sim_total = st.number_input("Montant commande pour test", min_value=0, value=60000, step=5000)
