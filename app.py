@@ -122,10 +122,10 @@ def charger_clients_supabase():
         rows = supa_get("clients")
         out = []
         for c in rows:
-            out.append({"id": c.get("id"), "Nom": c.get("nom",""), "Telephone": c.get("telephone",""), "Quartier": c.get("quartier",""), "Ville": c.get("ville","Lome"), "Type": c.get("type_client","Particulier")})
+            out.append({"id": c.get("id"), "Nom": c.get("nom",""), "Telephone": c.get("telephone",""), "Pays": c.get("pays", "Togo"), "Ville": c.get("ville", ""), "Commune": c.get("commune", ""), "Quartier": c.get("quartier",""), "Type": c.get("type_client","Particulier")})
         return out
     except Exception:
-        return [{"Nom": "M. Kodjo", "Telephone": "90 12 34 56", "Quartier": "Agoe", "Ville": "Lome", "Type": "Particulier"}]
+        return [{"Nom": "M. Kodjo", "Telephone": "90 12 34 56", "Pays": "Togo", "Ville": "", "Commune": "", "Quartier": "Agoe", "Type": "Particulier"}]
 
 def charger_zones_supabase():
     try:
