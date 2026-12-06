@@ -328,49 +328,161 @@ def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
         return None
+
+    VERT = (6, 41, 20) # #062914
+    OR = (200, 160, 64) # #C8A040
+    OR_CLAIR = (245, 235, 210)
+    GRIS_CLAIR = (245, 245, 242)
+    GRIS_TEXTE = (80, 80, 80)
+
     pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
+
+    # ===== CONTOUR DOUBLE ESTHÉTIQUE =====
+    # Contour extérieur OR
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.9)
+    pdf.rect(4, 4, 202, 289)
+    # Contour intérieur VERT FONCÉ
+    pdf.set_draw_color(*VERT)
+    pdf.set_line_width(0.4)
+    pdf.rect(6.5, 6.5, 197, 284)
+    # Petits carrés or aux 4 coins pour effet pro
+    pdf.set_fill_color(*OR)
+    for x, y in [(4, 4), (202, 4), (4, 289), (202, 289)]:
+        pdf.rect(x-0.8, y-0.8, 2.6, 2.6, 'F')
+
+    # On se place à l'intérieur du cadre
+    pdf.set_xy(12, 11)
+
+    # ===== BANDEAU HAUT VERT FONCÉ =====
+    pdf.set_fill_color(*VERT)
+    pdf.rect(12, 11, 186, 28, 'F')
+
+    # Logo dans le bandeau
     if os.path.exists(LOGO_PATH):
-        pdf.image(LOGO_PATH, x=10, y=8, w=40)
-    pdf.set_font("Arial", 'B', 16)
-    pdf.set_text_color(6,41,20)
-    pdf.cell(0,12,'APGIV OS Gestion', new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.set_font("Arial", 'B', 11)
-    pdf.set_text_color(200,160,64)
-    pdf.cell(0,7,"L'Excellence au Naturel", new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.ln(10)
-    pdf.set_font("Arial", 'B', 11)
-    pdf.set_text_color(0,0,0)
-    pdf.cell(0,7,f"Client: {vente['Client']} - Tel: {vente.get('Telephone','')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0,7,f"Date: {vente['Date']} | Vendeur: {vente['Agent']} ({vente['Code']}) | Zone: {vente.get('Zone','-')}", new_x="LMARGIN", new_y="NEXT")
+        pdf.image(LOGO_PATH, x=15, y=13, w=32)
+
+    # Titre dans le bandeau
+    pdf.set_xy(52, 14)
+    pdf.set_font("Arial", 'B', 20)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(52)
+    pdf.set_font("Arial", 'I', 10)
+    pdf.set_text_color(*OR)
+    pdf.cell(120, 6, "L'Excellence au Naturel", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(52)
+    pdf.set_font("Arial", '', 7.5)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 5, "Produits 100% Naturels | Lome - Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+
+    # Ligne OR sous bandeau
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(1.2)
+    pdf.line(12, 39, 198, 39)
     pdf.ln(4)
-    pdf.set_fill_color(6,41,20)
-    pdf.set_text_color(255,255,255)
-    pdf.set_font("Arial", 'B', 11)
-    pdf.cell(55,11,'Produit',1,0,'C',True)
-    pdf.cell(25,11,'Lot',1,0,'C',True)
-    pdf.cell(15,11,'Qte',1,0,'C',True)
-    pdf.cell(35,11,'Prix U.',1,0,'C',True)
-    pdf.cell(50,11,'Total',1,1,'C',True)
-    pdf.set_text_color(0,0,0)
-    pdf.set_font("Arial", '', 11)
-    lignes = vente.get("Lignes", [{"Produit": vente['Produit'], "Qte": vente['Qte'], "Prix": vente['SousTotal']//vente['Qte'], "Lot": vente['Lot']}])
-    for li in lignes:
-        pdf.cell(55,11,li["Produit"][:28],1)
-        pdf.cell(25,11,li.get("Lot","-"),1)
-        pdf.cell(15,11,str(li["Qte"]),1)
-        pdf.cell(35,11,f"{li.get('Prix', li.get('Prix Unitaire', li.get('Prix', 0)))} F",1)
-        pdf.cell(50,11,f"{li.get('Prix', li.get('Prix Unitaire', li.get('Prix', 0)))*li['Qte']} F CFA",1,1)
+
+    # ===== TITRE FACTURE =====
+    pdf.set_x(12)
+    pdf.set_font("Arial", 'B', 17)
+    pdf.set_text_color(*VERT)
+    pdf.cell(95, 10, "FACTURE", new_x="END", new_y="LAST", align='L')
+    # Numéro facture à droite
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_text_color(*OR)
+    pdf.cell(91, 10, f"N° {vente.get('Code', '')} / {vente.get('Date','')[:10]}", new_x="LMARGIN", new_y="NEXT", align='R')
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.4)
+    pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
     pdf.ln(4)
-    pdf.set_font("Arial", '', 11)
-    pdf.cell(0,7,f"Livraison ({vente.get('Zone','-')}): {vente.get('Livraison',0)} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
-    pdf.set_font("Arial", 'B', 14)
-    pdf.set_text_color(6,41,20)
-    pdf.cell(0,12,f"TOTAL: {vente['Total']} F CFA - {vente['Paiement']}", new_x="LMARGIN", new_y="NEXT", align='R')
-    pdf.ln(10)
-    pdf.set_font("Arial", 'I', 8)
-    pdf.set_text_color(100,100,100)
-    pdf.cell(0,6,"Merci pour votre confiance - APGIV - Produits 100% Naturels", align='C')
+
+    # ===== BLOC CLIENT / VENDEUR =====
+    y_start = pdf.get_y()
+    pdf.set_fill_color(*GRIS_CLAIR)
+    pdf.rect(12, y_start, 186, 22, 'F')
+    pdf.set_xy(15, y_start+2)
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_text_color(0, 0, 0)
+    pdf.cell(90, 6, f"Client : {vente.get('Client','')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(15)
+    pdf.set_font("Arial", '', 9.5)
+    pdf.cell(90, 6, f"Tel : {vente.get('Telephone','')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Arial", '', 9.5)
+    pdf.set_text_color(*GRIS_TEXTE)
+    pdf.set_xy(115, y_start+2)
+    pdf.cell(80, 6, f"Date : {vente.get('Date','')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(115)
+    pdf.cell(80, 6, f"Vendeur : {vente.get('Agent','')} ({vente.get('Code','')})", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(115)
+    pdf.cell(80, 6, f"Zone : {vente.get('Zone','-')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(y_start + 25)
+
+    # ===== TABLEAU PRODUITS =====
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_fill_color(*VERT)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_draw_color(*VERT)
+    pdf.set_x(12)
+    pdf.cell(62, 10, " Produit", 1, 0, 'L', True)
+    pdf.cell(22, 10, "Lot", 1, 0, 'C', True)
+    pdf.cell(18, 10, "Qte", 1, 0, 'C', True)
+    pdf.cell(38, 10, "Prix U.", 1, 0, 'C', True)
+    pdf.cell(46, 10, "Total", 1, 0, 'C', True)
+    pdf.ln()
+
+    pdf.set_font("Arial", '', 10)
+    pdf.set_text_color(0, 0, 0)
+    lignes = vente.get("Lignes", [{"Produit": vente.get('Produit',''), "Qte": vente.get('Qte',1), "Prix": vente.get('Prix', vente.get('Prix Unitaire', 0))}])
+    for i, li in enumerate(lignes):
+        if i % 2 == 0:
+            pdf.set_fill_color(255, 255, 255)
+        else:
+            pdf.set_fill_color(*OR_CLAIR)
+        prix = li.get('Prix', li.get('Prix Unitaire', li.get('Prix', 0)))
+        total_ligne = prix * li.get('Qte', 1)
+        pdf.set_x(12)
+        pdf.cell(62, 10, f" {str(li.get('Produit',''))[:28]}", 1, 0, 'L', True)
+        pdf.cell(22, 10, str(li.get('Lot','-')), 1, 0, 'C', True)
+        pdf.cell(18, 10, str(li.get('Qte','')), 1, 0, 'C', True)
+        pdf.cell(38, 10, f"{prix} F", 1, 0, 'C', True)
+        pdf.cell(46, 10, f"{total_ligne} F CFA", 1, 0, 'C', True)
+        pdf.ln()
+
+    pdf.ln(4)
+
+    # ===== TOTAUX =====
+    pdf.set_x(112)
+    pdf.set_font("Arial", '', 10)
+    pdf.set_text_color(*GRIS_TEXTE)
+    pdf.cell(48, 8, f"Livraison ({vente.get('Zone','-')}) :", new_x="END", new_y="LAST", align='R')
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_text_color(0, 0, 0)
+    pdf.cell(38, 8, f"{vente.get('Livraison',0)} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
+
+    # Bloc TOTAL encadré OR
+    y_tot = pdf.get_y() + 1
+    pdf.set_fill_color(*VERT)
+    pdf.rect(112, y_tot, 86, 12, 'F')
+    pdf.set_xy(112, y_tot+1)
+    pdf.set_font("Arial", 'B', 12)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(86, 10, f"TOTAL : {vente.get('Total','')} F CFA - {vente.get('Paiement','')}", align='C')
+    pdf.set_y(y_tot + 18)
+
+    # ===== PIED DE PAGE =====
+    pdf.ln(8)
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.4)
+    pdf.line(60, pdf.get_y(), 150, pdf.get_y())
+    pdf.ln(4)
+    pdf.set_font("Arial", 'I', 8.5)
+    pdf.set_text_color(100, 100, 100)
+    pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_font("Arial", '', 7.5)
+    pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Merci de verifier votre commande a la livraison", new_x="LMARGIN", new_y="NEXT", align='C')
+
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
