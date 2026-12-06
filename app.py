@@ -1849,6 +1849,7 @@ elif menu == "⚙️ Administration":
     st.title("⚙️ Administration - Zone PDG")
     st.info("Page réservée au PDG. Remise à zéro pour le lancement officiel.")
     with st.expander("🔒 Zone PDG - Remise à zéro"):
+        st.write("DEBUG - Clés Secrets trouvées: ", list(st.secrets.keys()))
         mdp = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_reset")
         if mdp == st.secrets.get("PDG_PASSWORD", "") and mdp != "":
             st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
