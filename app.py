@@ -647,10 +647,6 @@ def generer_facture_pdf(vente):
     pdf.set_draw_color(*VERT)
     pdf.set_line_width(0.4)
     pdf.rect(6.5, 6.5, 197, 284)
-    # Petits carrés or aux 4 coins pour effet pro
-    pdf.set_fill_color(*OR)
-    for x, y in [(4, 4), (202, 4), (4, 289), (202, 289)]:
-        pdf.rect(x-0.8, y-0.8, 2.6, 2.6, 'F')
 
     # On se place à l'intérieur du cadre
     pdf.set_xy(12, 11)
