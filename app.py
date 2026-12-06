@@ -59,6 +59,17 @@ def supa_update(table, id_col, id_val, data):
 def supa_update_stock(pid, stock):
     return supa_update("produits", "id", pid, {"stock_actuel": stock})
 
+def supa_delete_all(table):
+    r = requests.delete(f"{SUPABASE_URL}/{table}?id=neq.0&apikey={SUPABASE_KEY}", headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+    r.raise_for_status()
+    return True
+
+def supa_delete_where_nom_not(table, nom_garde):
+    nom_enc = urllib.parse.quote(str(nom_garde), safe="")
+    r = requests.delete(f"{SUPABASE_URL}/{table}?nom=neq.{nom_enc}&apikey={SUPABASE_KEY}", headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+    r.raise_for_status()
+    return True
+
 def charger_produits_supabase():
     try:
         rows = supa_get("produits")
@@ -681,7 +692,7 @@ with st.sidebar:
     if os.path.exists(LOGO_PATH):
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
-    menu = st.radio("NAVIGATION", ["Dashboard", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee"], label_visibility="collapsed")
+    menu = st.radio("NAVIGATION", ["Dashboard", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
     if st.button("🔄 Recharger Supabase"):
         st.session_state.stock = charger_produits_supabase()
         st.session_state.agents = charger_agents_supabase()
@@ -1833,3 +1844,27 @@ elif menu == "Compta Privee":
             if st.button("🔒 Verrouiller Compta Privee", width='stretch'):
                 st.session_state.auth_compta=False
                 st.rerun()
+# ================= ⚙️ ADMINISTRATION =================
+elif menu == "⚙️ Administration":
+    st.title("⚙️ Administration - Zone PDG")
+    st.info("Page réservée au PDG. Remise à zéro pour le lancement officiel.")
+    with st.expander("🔒 Zone PDG - Remise à zéro"):
+        mdp = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_reset")
+        if mdp == st.secrets.get("PDG_PASSWORD", "") and mdp != "":
+            st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
+            st.info("Gardé : Produits + Diane + Paramètres + Zones livraison. Effacé : Clients, Commandes, Lignes, Paiements, Bons achat, Distributeurs, Fidélité, Témoignages, Stock mouvements.")
+            c1 = st.checkbox("Je confirme, effacer tous les tests", key="reset_c1")
+            c2 = st.checkbox("J'ai fait une sauvegarde dans Supabase", key="reset_c2")
+            if c1 and c2:
+                if st.button("🔄 REMISE À ZÉRO - MODE LANCEMENT", type="primary", key="btn_reset_lancement"):
+                    try:
+                        for tbl in ["clients","commandes","lignes_commandes","paiements","bons_achat","distributeurs","fidelite","temoignages","stock_mouvements"]:
+                            supa_delete_all(tbl)
+                        supa_delete_where_nom_not("agents", "Diane")
+                        st.success("✅ Reset terminé ! Il ne reste que : Produits + Diane + Paramètres + Zones.")
+                        st.balloons()
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Erreur : {e}")
+        elif mdp != "":
+            st.error("Mot de passe incorrect.")
