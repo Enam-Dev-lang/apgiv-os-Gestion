@@ -36,8 +36,8 @@ VERT = "#0E4D2E"
 OR = "#C8A040"
 FOND = "#F7F8F5"
 
-SUPABASE_URL = "https://qamnmvaxnfyelvmyfugq.supabase.co/rest/v1"
-SUPABASE_KEY = "sb_publishable_PHzlpQTbOA-KCUsj8kaV5A_pe1XgGG_"
+SUPABASE_URL = st.secrets["supabase"]["url"]
+SUPABASE_KEY = st.secrets["supabase"]["key"]
 
 def supa_get(table):
     r = requests.get(f"{SUPABASE_URL}/{table}?select=*&apikey={SUPABASE_KEY}", timeout=15)
