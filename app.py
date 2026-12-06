@@ -121,6 +121,55 @@ def sauvegarder_ventes():
     except Exception:
         pass
 
+# ============================================================
+# JOURNAL + ALERTE PDG - Transparence totale
+# ============================================================
+def charger_journal():
+    try:
+        rows = supa_get("parametres")
+        for r in rows:
+            if r.get("cle") == "journal_modifications":
+                return json.loads(r.get("valeur") or "[]")
+    except Exception:
+        pass
+    return []
+
+def sauvegarder_journal(journal):
+    try:
+        data = json.dumps(journal, default=str)
+        rows = supa_get("parametres")
+        existe = any(r.get("cle") == "journal_modifications" for r in rows)
+        if existe:
+            supa_update("parametres", "cle", "journal_modifications", {"valeur": data})
+        else:
+            supa_insert("parametres", {"cle": "journal_modifications", "valeur": data})
+    except Exception:
+        pass
+
+def alerter_pdg(message, vente_code):
+    journal = charger_journal()
+    journal.insert(0, {
+        "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "qui": st.session_state.get("user", st.session_state.get("nom", "Inconnu")),
+        "vente": vente_code,
+        "message": message,
+        "lu": False
+    })
+    sauvegarder_journal(journal[:200])
+
+def sauvegarder_produits():
+    # Sauvegarde le stock dans la vraie table Supabase "produits"
+    for p in st.session_state.get("produits", []):
+        try:
+            pid = p.get("id")
+            if pid is None:
+                continue
+            # La colonne stock dans Supabase s'appelle "stock"
+            supa_update("produits", "id", pid, {"stock": int(p.get("Stock", 0))})
+        except Exception:
+            pass    
+
+
 def charger_temoignages_supabase():
     try:
         rows = supa_get("temoignages")
@@ -804,7 +853,7 @@ with st.sidebar:
     if os.path.exists(LOGO_PATH):
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
-    menu = st.radio("NAVIGATION", ["Dashboard", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
+    menu = st.radio("NAVIGATION", ["Dashboard", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
     if st.button("🔄 Recharger Supabase"):
         st.session_state.stock = charger_produits_supabase()
         st.session_state.agents = charger_agents_supabase()
@@ -987,6 +1036,9 @@ if menu == "Dashboard":
     if st.session_state.ventes:
         st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
         st.dataframe(pd.DataFrame(st.session_state.ventes), width='stretch', hide_index=True)
+
+elif menu == "Historique Ventes":
+    page_historique_ventes()
 
 elif menu == "Magasin & Restockage":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">MAGASIN & RESTOCKAGE</div></div>', unsafe_allow_html=True)
@@ -1980,3 +2032,265 @@ elif menu == "⚙️ Administration":
                         st.error(f"Erreur : {e}")
         elif mdp != "":
             st.error("Mot de passe incorrect.")
+
+# ============================================================
+# PAGE HISTORIQUE VENTES - LOGIQUE FINALE
+# - Modifier : TOUJOURS, même des années après
+# - Modifier : TOUT LE MONDE + ALERTE PDG
+# - Annuler : TOUT LE MONDE + ALERTE PDG
+# - Ajout produit : Comme vente normale (Produit + Lot + Qte)
+# - Stock : Automatique dans tous les cas
+# - Calculs : Automatiques
+# - PDF : Retéléchargeable TOUJOURS
+# - Transparence : Journal complet pour le PDG, même à distance
+# ============================================================
+
+def page_historique_ventes():
+    st.header("🧾 Historique des Ventes - Modifier / Annuler / Retélécharger")
+
+    # ===== ALERTE PDG =====
+    journal = charger_journal()
+    non_lus = [j for j in journal if not j.get("lu")]
+    # On montre l'alerte à tout le monde, mais surtout au PDG
+    if non_lus:
+        st.warning(f"🔔 {len(non_lus)} modification(s) / annulation(s) à vérifier par le PDG !")
+        with st.expander("📋 Voir le journal des modifications et annulations"):
+            for j in journal[:30]:
+                icone = "✅ Lu" if j.get("lu") else "🔴 Non lu"
+                st.write(f"{icone} | 📅 {j.get('date','')} | 👤 {j.get('qui','')} | Vente {j.get('vente','')} | {j.get('message','')}")
+        if st.button("✅ Marquer tout comme lu (PDG)"):
+            for j in journal:
+                j["lu"] = True
+            sauvegarder_journal(journal)
+            st.rerun()
+
+    ventes = st.session_state.get("ventes", [])
+    if not ventes:
+        st.info("Aucune vente pour le moment.")
+        return
+
+    recherche = st.text_input("🔍 Rechercher (client, téléphone, N° facture)")
+    if recherche:
+        ventes_filtrees = [v for v in ventes if recherche.lower() in str(v).lower()]
+    else:
+        ventes_filtrees = ventes
+
+    if not ventes_filtrees:
+        st.info("Aucune vente trouvée pour cette recherche.")
+        return
+
+    # Plus récente en haut
+    for vente in reversed(ventes_filtrees):
+        try:
+            vrai_idx = st.session_state["ventes"].index(vente)
+        except:
+            continue
+
+        est_annulee = vente.get("Statut") == "ANNULEE"
+        statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
+        titre = f"{statut_emoji} 🧾 {vente.get('Code','')} | {vente.get('Client','')} | {vente.get('Total','')} F CFA | {str(vente.get('Date',''))[:10]}"
+        if est_annulee:
+            titre += f" | Motif: {vente.get('Motif_annulation','')}"
+
+        with st.expander(titre):
+            st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
+            st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','-')} | **Paiement :** {vente.get('Paiement','')}")
+            if est_annulee:
+                st.error(f"Vente annulée le {vente.get('Annulee_le','')} par {vente.get('Annulee_par','')} - Motif : {vente.get('Motif_annulation','')} - Total avant annulation : {vente.get('Total_avant_annulation','')} F")
+
+            st.write("**Produits :**")
+            lignes = vente.get("Lignes", [])
+            # Si ancienne vente sans Lignes, on reconstruit à partir des champs simples
+            if not lignes and vente.get("Produit"):
+                lignes = [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte",1), "Prix": vente.get("Prix", vente.get("Prix Unitaire",0)), "Lot": vente.get("Lot","-")}]
+                vente["Lignes"] = lignes
+
+            for li in lignes:
+                prix_li = li.get("Prix", li.get("Prix Unitaire", 0))
+                st.write(f"- {li.get('Produit','')} | Lot: {li.get('Lot','-')} | Qte: {li.get('Qte','')} | {prix_li} F | Total ligne: {int(li.get('Qte',1)) * float(prix_li)} F")
+
+            st.write(f"**Livraison :** {vente.get('Livraison',0)} F | **TOTAL : {vente.get('Total','')} F CFA**")
+
+            # Si déjà annulée, on ne propose plus Modifier / Annuler, juste PDF
+            if est_annulee:
+                pdf_path = generer_facture_pdf(vente)
+                if pdf_path:
+                    with open(pdf_path, "rb") as f:
+                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code','')}.pdf", key=f"pdf_ann_{vrai_idx}")
+                continue
+
+            col1, col2, col3 = st.columns(3)
+            with col1:
+                # Retélécharger PDF - TOUJOURS, même des années après
+                pdf_path = generer_facture_pdf(vente)
+                if pdf_path:
+                    with open(pdf_path, "rb") as f:
+                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_{vrai_idx}")
+            with col2:
+                if st.button("✏️ Modifier", key=f"mod_{vrai_idx}"):
+                    st.session_state[f"edit_{vrai_idx}"] = True
+                    st.session_state[f"annuler_{vrai_idx}"] = False
+            with col3:
+                if st.button("🗑️ Annuler Vente", key=f"ann_{vrai_idx}"):
+                    st.session_state[f"annuler_{vrai_idx}"] = True
+                    st.session_state[f"edit_{vrai_idx}"] = False
+
+            # ========================================================
+            # MODIFIER - TOUT LE MONDE, TOUJOURS, + ALERTE PDG
+            # ========================================================
+            if st.session_state.get(f"edit_{vrai_idx}"):
+                st.markdown("---")
+                st.subheader(f"✏️ Modifier la vente {vente.get('Code','')}")
+                st.info("Tout le monde peut modifier, même des années après. Le PDG recevra une alerte automatique avec le détail.")
+
+                ancien_total = vente.get("Total", 0)
+                ancien_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in lignes])
+
+                nouveau_client = st.text_input("Client", vente.get("Client",""), key=f"cli_{vrai_idx}")
+                nouveau_tel = st.text_input("Téléphone", vente.get("Telephone",""), key=f"tel_{vrai_idx}")
+                nouveau_paiement = st.selectbox("Mode de paiement", ["Espèces", "Orange Money", "MTN MoMo", "Virement", "Autre"], index=0, key=f"pay_{vrai_idx}")
+                # On garde l'ancien paiement si déjà présent
+                if vente.get("Paiement") in ["Espèces", "Orange Money", "MTN MoMo", "Virement", "Autre"]:
+                    # On ne force pas, on laisse le selectbox, il sera écrasé au save si changé
+                    pass
+
+                st.write("**1. Modifier quantités / Supprimer un produit :**")
+                nouvelles_lignes = []
+                for li_idx, li in enumerate(lignes):
+                    c1, c2, c3 = st.columns([3, 1, 1])
+                    with c1:
+                        st.write(f"{li.get('Produit','')} (Lot {li.get('Lot','-')}) - {li.get('Prix', li.get('Prix Unitaire',0))} F")
+                    with c2:
+                        nq = st.number_input("Qte", min_value=0, value=int(li.get("Qte",1)), key=f"q_{vrai_idx}_{li_idx}")
+                    with c3:
+                        sup = st.checkbox("Suppr.", key=f"s_{vrai_idx}_{li_idx}")
+                    # On ne touche au stock que si on enregistre, donc on stocke juste la nouvelle quantité ici
+                    # Le calcul de diff stock se fera au moment du save
+                    if not sup and nq > 0:
+                        copie = dict(li)
+                        copie["Qte"] = nq
+                        nouvelles_lignes.append(copie)
+                    elif sup:
+                        pass # sera remis en stock au save
+
+                st.write("**2. ➕ Ajouter un produit (comme une vente normale) :**")
+                produits = st.session_state.get("produits", [])
+                noms_produits = [p.get("Produit","") for p in produits if p.get("Produit")]
+                choix_prod = st.selectbox("Produit à ajouter", ["-- Aucun --"] + noms_produits, key=f"add_prod_{vrai_idx}")
+                qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"add_qte_{vrai_idx}")
+                # Lot automatique = lot du produit
+                if choix_prod != "-- Aucun --":
+                    prod_obj = next((p for p in produits if p.get("Produit")==choix_prod), None)
+                    if prod_obj:
+                        st.caption(f"Prix : {prod_obj.get("Prix Unitaire", 0)} F | Lot : {prod_obj.get('Lot','-')} | Stock actuel : {prod_obj.get('Stock',0)}")
+
+                if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
+                    # Ajout du nouveau produit si choisi
+                    if choix_prod != "-- Aucun --":
+                        prod_obj = next((p for p in produits if p.get("Produit")==choix_prod), None)
+                        if prod_obj:
+                            # Vérifier si produit déjà dans la vente -> on additionne la quantité
+                            deja = False
+                            for nl in nouvelles_lignes:
+                                if nl.get("Produit")==choix_prod:
+                                    nl["Qte"] = int(nl.get("Qte",0)) + int(qte_ajout)
+                                    deja = True
+                            if not deja:
+                                prix_ajout = prod_obj.get("Prix Unitaire", 0)
+                                nouvelles_lignes.append({"Produit": choix_prod, "Qte": int(qte_ajout), "Prix": prix_ajout, "Lot": prod_obj.get("Lot","-")})
+
+                    # --- MISE À JOUR STOCK AUTOMATIQUE ---
+                    # On compare anciennes lignes vs nouvelles lignes
+                    # 1. On remet tout l'ancien stock
+                    for li in lignes:
+                        for p in st.session_state.get("produits", []):
+                            if p.get("Produit") == li.get("Produit"):
+                                p["Stock"] = int(p.get("Stock",0)) + int(li.get("Qte",1))
+                    # 2. On enlève le nouveau stock
+                    for nl in nouvelles_lignes:
+                        for p in st.session_state.get("produits", []):
+                            if p.get("Produit") == nl.get("Produit"):
+                                p["Stock"] = int(p.get("Stock",0)) - int(nl.get("Qte",1))
+
+                    # --- RECALCUL AUTOMATIQUE ---
+                    total_produits = sum(int(l.get("Qte",1)) * float(l.get("Prix", l.get("Prix Unitaire", 0))) for l in nouvelles_lignes)
+                    nouveau_total = total_produits + float(vente.get("Livraison", 0))
+
+                    vente["Lignes"] = nouvelles_lignes
+                    vente["Client"] = nouveau_client
+                    vente["Telephone"] = nouveau_tel
+                    # Paiement : on garde l'ancien si l'utilisateur n'a pas changé, sinon nouveau
+                    # Ici on prend la valeur du selectbox
+                    vente["Paiement"] = nouveau_paiement
+                    vente["Total"] = nouveau_total
+                    vente["Modifiee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+                    vente["Modifiee_par"] = st.session_state.get("user", st.session_state.get("nom", "Inconnu"))
+
+                    sauvegarder_ventes()
+                    if "sauvegarder_produits" in globals():
+                        try:
+                            sauvegarder_produits()
+                        except Exception:
+                            pass
+
+                    # --- ALERTE PDG ---
+                    nouveau_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in nouvelles_lignes])
+                    alerter_pdg(f"✏️ MODIFIÉE par {vente.get('Modifiee_par')} | Avant: {ancien_resume} = {ancien_total}F | Après: {nouveau_resume} = {nouveau_total}F | Client: {nouveau_client}", vente.get("Code",""))
+
+                    st.session_state[f"edit_{vrai_idx}"] = False
+                    st.success(f"✅ Vente modifiée ! Ancien total : {ancien_total} F -> Nouveau total : {nouveau_total} F. Stock mis à jour. Alerte envoyée au PDG.")
+                    st.rerun()
+
+                if st.button("❌ Fermer sans enregistrer", key=f"close_edit_{vrai_idx}"):
+                    st.session_state[f"edit_{vrai_idx}"] = False
+                    st.rerun()
+
+            # ========================================================
+            # ANNULER - TOUT LE MONDE + ALERTE PDG + STOCK AUTO
+            # ========================================================
+            if st.session_state.get(f"annuler_{vrai_idx}"):
+                st.markdown("---")
+                st.subheader(f"🗑️ Annuler la vente {vente.get('Code','')}")
+                st.warning(f"Tu vas annuler : {vente.get('Client','')} - {vente.get('Total','')} F CFA")
+                st.write("Le stock va revenir AUTOMATIQUEMENT, le total passera à 0, et le PDG recevra une alerte avec ton nom et le motif.")
+                st.write("Produits qui vont revenir en stock :")
+                for li in lignes:
+                    st.write(f"- {li.get('Produit','')} x {li.get('Qte','')}")
+
+                confirm = st.checkbox("✅ Oui, je confirme l'annulation de cette vente", key=f"confirm_ann_{vrai_idx}")
+                motif = st.text_input("Motif d'annulation obligatoire (ex: client a annulé, erreur de saisie, produit défectueux)", key=f"motif_ann_{vrai_idx}")
+
+                if st.button("🗑️ Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
+                    if not confirm:
+                        st.error("Coche la case de confirmation d'abord.")
+                    elif not motif.strip():
+                        st.error("Mets un motif d'annulation, pour que le PDG comprenne.")
+                    else:
+                        ancien_total = vente.get("Total", 0)
+                        # 1. STOCK AUTO : on remet tout
+                        for li in lignes:
+                            for p in st.session_state.get("produits", []):
+                                if p.get("Produit") == li.get("Produit"):
+                                    p["Stock"] = int(p.get("Stock",0)) + int(li.get("Qte",1))
+                        # 2. On marque ANNULEE, on ne supprime PAS
+                        vente["Statut"] = "ANNULEE"
+                        vente["Motif_annulation"] = motif
+                        vente["Annulee_par"] = st.session_state.get("user", st.session_state.get("nom", "Inconnu"))
+                        vente["Annulee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
+                        vente["Total_avant_annulation"] = ancien_total
+                        vente["Total"] = 0
+                        sauvegarder_ventes()
+                        if "sauvegarder_produits" in globals():
+                            try:
+                                sauvegarder_produits()
+                            except Exception:
+                                pass
+                        # 3. ALERTE PDG
+                        alerter_pdg(f"🚨 ANNULÉE par {vente.get('Annulee_par')} | Motif: {motif} | Total annulé: {ancien_total}F | Stock restauré automatiquement", vente.get("Code",""))
+                        st.session_state[f"annuler_{vrai_idx}"] = False
+                        st.success(f"✅ Vente annulée. Stock restauré. Alerte envoyée au PDG avec motif : {motif}")
+                        st.rerun()
+
+                if st.button("❌ Fermer sans annuler", key=f"close_ann_{vrai_idx}"):
+                    st.session_state[f"annuler_{vrai_idx}"] = False
+                    st.rerun()
