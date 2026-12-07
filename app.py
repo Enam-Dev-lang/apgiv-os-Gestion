@@ -39,6 +39,8 @@ FOND = "#F7F8F5"
 SUPABASE_URL = st.secrets["supabase"]["url"]
 SUPABASE_KEY = st.secrets["supabase"]["key"]
 
+# --- CODE URGENCE : chargement après les fonctions supa_ ---
+
 def supa_get(table):
     r = requests.get(f"{SUPABASE_URL}/{table}?select=*&apikey={SUPABASE_KEY}", timeout=15)
     r.raise_for_status()
@@ -69,6 +71,20 @@ def supa_delete_where_nom_not(table, nom_garde):
     r = requests.delete(f"{SUPABASE_URL}/{table}?nom=neq.{nom_enc}&apikey={SUPABASE_KEY}", headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
     r.raise_for_status()
     return True
+
+# --- CHARGEMENT CODE URGENCE DEPUIS SUPABASE ---
+if "CODE_URGENCE_PDG" not in st.session_state:
+    st.session_state["CODE_URGENCE_PDG"] = "URG-pdg-2026"
+    try:
+        _rows = supa_get("parametres")
+        for _r in _rows:
+            if _r.get("cle") == "CODE_URGENCE_PDG":
+                st.session_state["CODE_URGENCE_PDG"] = _r.get("valeur")
+                break
+    except Exception:
+        pass
+CODE_URGENCE_PDG = st.session_state["CODE_URGENCE_PDG"]
+
 
 def charger_produits_supabase():
     try:
@@ -2420,3 +2436,33 @@ elif menu == "⚙️ Administration":
                         st.error(f"Erreur : {e}")
         elif mdp != "":
             st.error("Mot de passe incorrect.")
+
+    with st.expander("🚨 Zone PDG - Changer le Code Urgence"):
+        mdp_urg = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_urg")
+        if mdp_urg == st.secrets.get("PDG_PASSWORD", "") and mdp_urg != "":
+            st.info(f"Code Urgence actuel : {st.session_state['CODE_URGENCE_PDG']}")
+            ancien_code_urg = st.text_input("Ancien Code Urgence :", type="password", key="ancien_code_urg")
+            nouveau_code_urg = st.text_input("Nouveau Code Urgence :", type="password", key="nouveau_code_urg")
+            confirm_code_urg = st.text_input("Confirmer Nouveau Code :", type="password", key="confirm_code_urg")
+            if st.button("✅ Enregistrer le nouveau Code Urgence", key="btn_change_urg"):
+                if ancien_code_urg.strip() != st.session_state["CODE_URGENCE_PDG"]:
+                    st.warning("⛔ Ancien Code Urgence incorrect.")
+                elif not nouveau_code_urg.strip() or len(nouveau_code_urg.strip()) < 4:
+                    st.warning("⛔ Nouveau code trop court, 4 caractères minimum.")
+                elif nouveau_code_urg.strip() != confirm_code_urg.strip():
+                    st.warning("⛔ Les 2 nouveaux codes ne correspondent pas.")
+                else:
+                    st.session_state["CODE_URGENCE_PDG"] = nouveau_code_urg.strip()
+                    try:
+                        _rows2 = supa_get("parametres")
+                        _existe = any(r.get("cle") == "CODE_URGENCE_PDG" for r in _rows2)
+                        if _existe:
+                            supa_update("parametres", "cle", "CODE_URGENCE_PDG", {"valeur": nouveau_code_urg.strip()})
+                        else:
+                            supa_insert("parametres", {"cle": "CODE_URGENCE_PDG", "valeur": nouveau_code_urg.strip()})
+                    except Exception as e:
+                        st.warning(f"Sauvé en session mais pas dans Supabase : {e}")
+                        st.success(f"✅ Code Urgence changé ! Nouveau code : {nouveau_code_urg.strip()} - Sauvé dans Supabase, il restera après Reboot.")
+                        st.rerun()
+        elif mdp_urg != "":
+            st.warning("⛔ Mot de passe PDG incorrect.")
