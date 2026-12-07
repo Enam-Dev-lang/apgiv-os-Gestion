@@ -2488,7 +2488,6 @@ elif menu == "⚙️ Administration":
     with st.expander("🚨 Zone PDG - Changer le Code Urgence"):
         mdp_urg = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_urg")
         if mdp_urg == st.secrets.get("PDG_PASSWORD", "") and mdp_urg != "":
-            st.info(f"Code Urgence actuel : {st.session_state['CODE_URGENCE_PDG']}")
             ancien_code_urg = st.text_input("Ancien Code Urgence :", type="password", key="ancien_code_urg")
             nouveau_code_urg = st.text_input("Nouveau Code Urgence :", type="password", key="nouveau_code_urg")
             confirm_code_urg = st.text_input("Confirmer Nouveau Code :", type="password", key="confirm_code_urg")
