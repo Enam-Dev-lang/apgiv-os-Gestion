@@ -287,21 +287,45 @@ def page_historique_ventes():
 
                 st.write("**2. ➕ Ajouter un produit (comme une vente normale) :**")
                 produits = st.session_state.get("produits", [])
-                noms_produits = [p.get("Produit","") for p in produits if p.get("Produit")]
-                choix_prod = st.selectbox("Produit à ajouter", ["-- Aucun --"] + noms_produits, key=f"add_prod_{vrai_idx}")
-                qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"add_qte_{vrai_idx}")
-                # Lot automatique = lot du produit
-                if choix_prod != "-- Aucun --":
-                    prod_obj = next((p for p in produits if p.get("Produit")==choix_prod), None)
-                    if prod_obj:
-                        st.caption(f"Prix : {prod_obj.get("Prix Unitaire", 0)} F | Lot : {prod_obj.get('Lot','-')} | Stock actuel : {prod_obj.get('Stock',0)}")
+            # Liste robuste - marche avec "Produit" ou "nom"
+            noms_produits = []
+            for p in st.session_state.get("produits", []):
+                nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
+                if nom_p and nom_p not in noms_produits:
+                    noms_produits.append(nom_p)
 
-                if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
-                    # Ajout du nouveau produit si choisi
-                    if choix_prod != "-- Aucun --":
-                        prod_obj = next((p for p in produits if p.get("Produit")==choix_prod), None)
-                        if prod_obj:
-                            # Vérifier si produit déjà dans la vente -> on additionne la quantité
+            # Si produits vide, on recharge
+            if not noms_produits:
+                try:
+                    charger_produits_supabase()
+                    for p in st.session_state.get("produits", []):
+                        nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
+                        if nom_p and nom_p not in noms_produits:
+                            noms_produits.append(nom_p)
+                except Exception:
+                    pass
+            liste_choix = ["-- Choisir --"] + sorted(noms_produits)
+            choix_prod = st.selectbox("Produit à ajouter", liste_choix, key=f"ajout_prod_{vrai_idx}")
+            if choix_prod and choix_prod != "-- Choisir --":
+                    # Affichage instantané prix + stock, comme Dashboard
+                    prod_info = None
+                    for p in st.session_state.get("produits", []):
+                        if (p.get("Produit") or p.get("nom") or p.get("Nom")) == choix_prod:
+                            prod_info = p
+                            break
+                    if prod_info:
+                        prix_u = prod_info.get("Prix Unitaire") or prod_info.get("Prix") or prod_info.get("prix") or 0
+                        stock_u = prod_info.get("Stock") or prod_info.get("stock") or 0
+                        st.info(f"💰 Prix : {prix_u} F CFA | 📦 Stock dispo : {stock_u}")
+
+            qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
+            
+            if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
+                # Ajout du nouveau produit si choisi
+                if choix_prod != "-- Choisir --":
+                    prod_obj = next((p for p in st.session_state.get("produits", []) if p.get("Produit")==choix_prod), None)
+                    if prod_obj:
+                        # Vérifier si produit déjà dans la vente -> on additionne la quantité
                             deja = False
                             for nl in nouvelles_lignes:
                                 if nl.get("Produit")==choix_prod:
