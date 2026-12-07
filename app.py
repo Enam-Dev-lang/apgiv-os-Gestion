@@ -355,7 +355,22 @@ def page_historique_ventes():
                     if not nom_modif.strip() or not code_modif.strip():
                         st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour modifier.")
                         st.stop()
-                    qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})" 
+                    qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})"
+                    # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
+                    if type_modif == "👤 Agent vendeur":
+                        from datetime import datetime as _dt
+                        _date_vente_str = str(vente.get("Date", vente.get("date", "")))[:10]
+                        _today_str = _dt.now().strftime("%d/%m/%Y")
+                        # On essaie de convertir les 2 formats : 07/12/2026 et 2026-12-07
+                        _date_vente_norm = _date_vente_str
+                        if "-" in _date_vente_str and len(_date_vente_str) == 10:
+                            try:
+                                 _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
+                            except Exception:
+                                pass
+                        if _date_vente_norm != _today_str:
+                            st.warning(f"⛔ Agent vendeur : Vous pouvez modifier que les ventes d'aujourd'hui ({_today_str}). Cette vente est du {_date_vente_norm}. Demandez au PDG.")
+                            st.stop()
                 # Ajout du nouveau produit si choisi
                     prod_obj = None
                     if choix_prod != "-- Choisir --":
@@ -465,6 +480,21 @@ def page_historique_ventes():
                         st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour annuler.")
                         st.stop()
                     qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
+                    # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
+                    if type_annul == "👤 Agent vendeur":
+                        from datetime import datetime as _dt
+                        _date_vente_str = str(vente.get("Date", vente.get("date", "")))[:10]
+                        _today_str = _dt.now().strftime("%d/%m/%Y")
+                        # On essaie de convertir les 2 formats : 07/12/2026 et 2026-12-07
+                        _date_vente_norm = _date_vente_str
+                        if "-" in _date_vente_str and len(_date_vente_str) == 10:
+                                try:
+                                    _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
+                                except Exception:
+                                    pass
+                        if _date_vente_norm != _today_str:
+                            st.warning(f"⛔ Agent vendeur : Vous pouvez annuler que les ventes d'aujourd'hui ({_today_str}). Cette vente est du {_date_vente_norm}. Demandez au PDG.")
+                            st.stop()
 
                 if st.button("🗑️ Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
                     if not confirm:
