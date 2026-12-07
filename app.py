@@ -531,7 +531,7 @@ def page_historique_ventes():
                         st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
                         st.stop()
                     qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
-                    
+
                     # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
                     if type_annul == "👤 Agent vendeur":
                         from datetime import datetime as _dt
@@ -563,7 +563,7 @@ def page_historique_ventes():
                         # 2. On marque ANNULEE, on ne supprime PAS
                         vente["Statut"] = "ANNULEE"
                         vente["Motif_annulation"] = motif
-                        vente["Annulee_par"] = st.session_state.get("user", st.session_state.get("nom", "Inconnu"))
+                        vente["Annulee_par"] = qui_modifie
                         vente["Annulee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
                         vente["Total_avant_annulation"] = ancien_total
                         vente["Total"] = 0
@@ -2363,17 +2363,22 @@ elif menu == "Compta Privee":
     if not st.session_state.auth_compta:
         st.markdown(f"<div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:20px; text-align:center'><p style='font-weight:800; color:{VERT_FONCE}'>🔒 ACCES RESERVE PDG</p><p style='font-size:12px; color:#667085'>Entrez le PIN PDG pour acceder au Bilan complet</p></div>", unsafe_allow_html=True)
         st.write("")
-        pin_input = st.text_input("PIN PDG", type="password", placeholder="••••")
+        pin_input = st.text_input("Code PDG / Code Urgence", type="password", key="pin_compta")
+        nom_urg_compta = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_compta", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
         col_p1, col_p2 = st.columns([2,1])
         with col_p1:
-            if st.button("🔓 Deverrouiller Compta Privee", type="primary", width='stretch'):
-                if pin_input == st.session_state.pin:
-                    st.session_state.auth_compta=True
+            if st.button("🔓 Deverrouiller Compta Privee", type="primary", width="stretch"):
+                est_pin_compta = hashlib.sha256(pin_input.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
+                est_urgence_compta = (pin_input == st.session_state.get("CODE_URGENCE_PDG", "") and pin_input != "" and nom_urg_compta.strip() != "")
+                if est_pin_compta or est_urgence_compta:
+                    st.session_state.auth_compta = True
+                    if est_urgence_compta:
+                        st.session_state["nom_urgence_actif"] = f"🚨 {nom_urg_compta.strip()} (URGENCE - PDG absent)"
                     st.rerun()
                 else:
                     st.error("PIN incorrect - Acces refuse")
-        with col_p2:
-            st.caption("PIN par defaut: 1234")
+
+
     else:
         total_ca = sum(v["Total"] for v in st.session_state.ventes) if st.session_state.ventes else 0
         valeur_stock = sum(s.get("Prix Unitaire", s.get("Prix", 0))*s.get("Stock", 0) for s in st.session_state.stock)
