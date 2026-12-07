@@ -160,6 +160,23 @@ def alerter_pdg(message, vente_code):
 def page_historique_ventes():
     st.header("🧾 Historique des Ventes - Modifier / Annuler / Retélécharger")
 
+# FORCER le chargement des produits - charger_produits_supabase fait un return, pas session_state
+    try:
+        _prods = charger_produits_supabase()
+        if _prods:
+            st.session_state["produits"] = _prods
+    except Exception:
+        pass
+    if not st.session_state.get("produits"):
+        try:
+            _rows = supa_get("produits")
+            _out = []
+            for _p in (_rows or []):
+                _out.append({"id": _p.get("id"), "Produit": _p.get("nom",""), "Prix Unitaire": _p.get("prix_unitaire", _p.get("Prix Unitaire", 0)), "Stock": _p.get("stock", 0)})
+            if _out:
+                st.session_state["produits"] = _out
+        except Exception:
+            pass
     # ===== ALERTE PDG =====
     journal = charger_journal()
     non_lus = [j for j in journal if not j.get("lu")]
