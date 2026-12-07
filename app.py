@@ -338,7 +338,7 @@ def page_historique_ventes():
             qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
             st.markdown("---")
             st.markdown("**🔐 Qui modifie ? - Obligatoire pour la traçabilité**")
-            type_modif = st.radio("Qui modifie ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}", horizontal=True)
+            type_modif = st.selectbox("Qui modifie ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}")
 
             nom_modif = ""
             code_modif = ""
@@ -357,6 +357,7 @@ def page_historique_ventes():
                         st.stop()
                     qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})" 
                 # Ajout du nouveau produit si choisi
+                    prod_obj = None
                     if choix_prod != "-- Choisir --":
                         prod_obj = next((p for p in st.session_state.get("produits", []) if p.get("Produit")==choix_prod), None)
                     if prod_obj:
@@ -438,7 +439,7 @@ def page_historique_ventes():
             # ANNULER - TOUT LE MONDE + ALERTE PDG + STOCK AUTO
             # ========================================================
             st.markdown("**🔐 Qui annule ?**")
-            type_annul = st.radio("Qui annule ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}", horizontal=True)
+            type_annul = st.selectbox("Qui annule ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}")
             nom_annul = ""
             code_annul = ""
             if type_annul == "👤 Agent vendeur":
