@@ -336,18 +336,36 @@ def page_historique_ventes():
                         st.info(f"💰 Prix : {prix_u} F CFA | 📦 Stock dispo : {stock_u}")
 
             qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
-            
+            st.markdown("---")
+            st.markdown("**🔐 Qui modifie ? - Obligatoire pour la traçabilité**")
+            type_modif = st.radio("Qui modifie ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}", horizontal=True)
+
+            nom_modif = ""
+            code_modif = ""
+            if type_modif == "👤 Agent vendeur":
+                nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}", placeholder="Ex : Diane, Enam...")
+                code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}", placeholder="Ex : D01", type="password")
+
             if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
+                # --- IDENTIFICATION QUI MODIFIE ---
+                if type_modif == "👑 PDG":
+                    qui_modifie = "PDG"
+                else:
+                    # Agent vendeur : Nom + Code obligatoires
+                    if not nom_modif.strip() or not code_modif.strip():
+                        st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour modifier.")
+                        st.stop()
+                    qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})" 
                 # Ajout du nouveau produit si choisi
-                if choix_prod != "-- Choisir --":
-                    prod_obj = next((p for p in st.session_state.get("produits", []) if p.get("Produit")==choix_prod), None)
+                    if choix_prod != "-- Choisir --":
+                        prod_obj = next((p for p in st.session_state.get("produits", []) if p.get("Produit")==choix_prod), None)
                     if prod_obj:
-                        # Vérifier si produit déjà dans la vente -> on additionne la quantité
-                            deja = False
-                            for nl in nouvelles_lignes:
-                                if nl.get("Produit")==choix_prod:
-                                    nl["Qte"] = int(nl.get("Qte",0)) + int(qte_ajout)
-                                    deja = True
+                    # Vérifier si produit déjà dans la vente -> on additionne la quantité
+                        deja = False
+                        for nl in nouvelles_lignes:
+                            if nl.get("Produit")==choix_prod:
+                                nl["Qte"] = int(nl.get("Qte",0)) + int(qte_ajout)
+                                deja = True
                             if not deja:
                                 prix_ajout = prod_obj.get("Prix Unitaire", 0)
                                 nouvelles_lignes.append({"Produit": choix_prod, "Qte": int(qte_ajout), "Prix": prix_ajout, "Lot": prod_obj.get("Lot","-")})
@@ -390,6 +408,24 @@ def page_historique_ventes():
                     nouveau_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in nouvelles_lignes])
                     alerter_pdg(f"✏️ MODIFIÉE par {vente.get('Modifiee_par')} | Avant: {ancien_resume} = {ancien_total}F | Après: {nouveau_resume} = {nouveau_total}F | Client: {nouveau_client}", vente.get("Code",""))
 
+                    # --- ÉCRITURE DANS LE JOURNAL ---
+                    try:
+                        _journal = charger_journal()
+                    except Exception:
+                        _journal = []
+                    _journal.insert(0, {
+                        "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+                        "qui": qui_modifie,
+                        "vente": vente.get("Numero", vente.get("numero", "")),
+                        "action": f"MODIFIÉE par {qui_modifie}",
+                        "details": f"Vente {vente.get('Numero','')} modifiée par {qui_modifie}",
+                        "lu": False
+                    })
+                    try:
+                        sauvegarder_journal(_journal)
+                    except Exception:
+                        pass
+
                     st.session_state[f"edit_{vrai_idx}"] = False
                     st.success(f"✅ Vente modifiée ! Ancien total : {ancien_total} F -> Nouveau total : {nouveau_total} F. Stock mis à jour. Alerte envoyée au PDG.")
                     st.rerun()
@@ -401,6 +437,14 @@ def page_historique_ventes():
             # ========================================================
             # ANNULER - TOUT LE MONDE + ALERTE PDG + STOCK AUTO
             # ========================================================
+            st.markdown("**🔐 Qui annule ?**")
+            type_annul = st.radio("Qui annule ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}", horizontal=True)
+            nom_annul = ""
+            code_annul = ""
+            if type_annul == "👤 Agent vendeur":
+                nom_annul = st.text_input("Nom de l'agent vendeur", key=f"nom_annul_{vrai_idx}")
+                code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}", type="password")
+
             if st.session_state.get(f"annuler_{vrai_idx}"):
                 st.markdown("---")
                 st.subheader(f"🗑️ Annuler la vente {vente.get('Code','')}")
@@ -412,6 +456,14 @@ def page_historique_ventes():
 
                 confirm = st.checkbox("✅ Oui, je confirme l'annulation de cette vente", key=f"confirm_ann_{vrai_idx}")
                 motif = st.text_input("Motif d'annulation obligatoire (ex: client a annulé, erreur de saisie, produit défectueux)", key=f"motif_ann_{vrai_idx}")
+
+                if type_annul == "👑 PDG":
+                    qui_modifie = "PDG"
+                else:
+                    if not nom_annul.strip() or not code_annul.strip():
+                        st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour annuler.")
+                        st.stop()
+                    qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
 
                 if st.button("🗑️ Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
                     if not confirm:
@@ -440,6 +492,24 @@ def page_historique_ventes():
                                 pass
                         # 3. ALERTE PDG
                         alerter_pdg(f"🚨 ANNULÉE par {vente.get('Annulee_par')} | Motif: {motif} | Total annulé: {ancien_total}F | Stock restauré automatiquement", vente.get("Code",""))
+                        # --- ÉCRITURE DANS LE JOURNAL ---
+                        try:
+                            _journal = charger_journal()
+                        except Exception:
+                            _journal = []
+                        _journal.insert(0, {
+                            "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+                            "qui": qui_modifie,
+                            "vente": vente.get("Numero", vente.get("numero", "")),
+                            "action": f"ANNULÉE par {qui_modifie}",
+                            "details": f"Vente {vente.get('Numero','')} annulée par {qui_modifie}",
+                            "lu": False
+                        })
+                        try:
+                            sauvegarder_journal(_journal)
+                        except Exception:
+                            pass
+
                         st.session_state[f"annuler_{vrai_idx}"] = False
                         st.success(f"✅ Vente annulée. Stock restauré. Alerte envoyée au PDG avec motif : {motif}")
                         st.rerun()
