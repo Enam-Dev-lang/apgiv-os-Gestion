@@ -86,6 +86,17 @@ if "CODE_URGENCE_PDG" not in st.session_state:
 CODE_URGENCE_PDG = st.session_state["CODE_URGENCE_PDG"]
 
 
+# --- VÉRIFICATION UNIVERSELLE : PDG OU URGENCE ---
+def verifier_acces(code_saisi, nom_agent=""):
+    # 1. C'est le PDG ?
+    if code_saisi == st.secrets.get("PDG_PASSWORD", "") and code_saisi != "":
+        return True, "PDG", False
+    # 2. C'est le Code Urgence + Nom agent ?
+    if code_saisi == st.session_state.get("CODE_URGENCE_PDG", "") and code_saisi != "" and nom_agent.strip() != "":
+        return True, f"🚨 {nom_agent} EN URGENCE", True
+    return False, "", False
+
+
 def charger_produits_supabase():
     try:
         rows = supa_get("produits")
@@ -358,14 +369,25 @@ def page_historique_ventes():
 
             nom_modif = ""
             code_modif = ""
+            if type_modif == "👑 PDG":
+                code_modif = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_modif_{vrai_idx}")
+                nom_modif = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_modif_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
             if type_modif == "👤 Agent vendeur":
-                nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}", placeholder="Ex : Diane, Enam...")
-                code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}", placeholder="Ex : D01", type="password")
+                nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}")
+                code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}")
 
             if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
                 # --- IDENTIFICATION QUI MODIFIE ---
                 if type_modif == "👑 PDG":
-                    qui_modifie = "PDG"
+                    est_pin_pdg = hashlib.sha256(code_modif.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
+                    est_urgence_modif = (code_modif == st.session_state.get("CODE_URGENCE_PDG", "") and code_modif != "" and nom_modif.strip() != "")
+                    if not est_pin_pdg and not est_urgence_modif:
+                        st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
+                        st.stop()
+                    if est_urgence_modif:
+                        qui_modifie = f"🚨 {nom_modif.strip()} (URGENCE - PDG absent)"
+                    else:
+                        qui_modifie = "PDG"
                 else:
                     # Agent vendeur : Nom + Code obligatoires
                     if not nom_modif.strip() or not code_modif.strip():
@@ -427,8 +449,7 @@ def page_historique_ventes():
                     vente["Paiement"] = nouveau_paiement
                     vente["Total"] = nouveau_total
                     vente["Modifiee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
-                    vente["Modifiee_par"] = st.session_state.get("user", st.session_state.get("nom", "Inconnu"))
-
+                    vente["Modifiee_par"] = qui_modifie
                     sauvegarder_ventes()
                     if "sauvegarder_produits" in globals():
                         try:
@@ -473,9 +494,12 @@ def page_historique_ventes():
             type_annul = st.selectbox("Qui annule ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}")
             nom_annul = ""
             code_annul = ""
+            if type_annul == "👑 PDG":
+                code_annul = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_annul_{vrai_idx}")
+                nom_annul = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_annul_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
             if type_annul == "👤 Agent vendeur":
                 nom_annul = st.text_input("Nom de l'agent vendeur", key=f"nom_annul_{vrai_idx}")
-                code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}", type="password")
+                code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}")
 
             if st.session_state.get(f"annuler_{vrai_idx}"):
                 st.markdown("---")
@@ -490,12 +514,24 @@ def page_historique_ventes():
                 motif = st.text_input("Motif d'annulation obligatoire (ex: client a annulé, erreur de saisie, produit défectueux)", key=f"motif_ann_{vrai_idx}")
 
                 if type_annul == "👑 PDG":
-                    qui_modifie = "PDG"
+                    est_pin_pdg_annul = hashlib.sha256(code_annul.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
+                    est_urgence_annul = (code_annul == st.session_state.get("CODE_URGENCE_PDG", "") and code_annul != "" and nom_annul.strip() != "")
+                    if not est_pin_pdg_annul and not est_urgence_annul:
+                        st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
+                        st.stop()
+                    if est_urgence_annul:
+                        qui_modifie = f"🚨 {nom_annul.strip()} (URGENCE - PDG absent)"
+                    else:
+                        qui_modifie = "PDG"
                 else:
                     if not nom_annul.strip() or not code_annul.strip():
-                        st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour annuler.")
+                        st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
+                        st.stop()
+                    if not nom_annul.strip() or not code_annul.strip():
+                        st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
                         st.stop()
                     qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
+                    
                     # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
                     if type_annul == "👤 Agent vendeur":
                         from datetime import datetime as _dt
@@ -2057,12 +2093,14 @@ elif menu == "Inventaire":
         st.subheader("⚙ Modifier PIN Proprietaire")
         st.info("Ce PIN est le meme que Compta Privee et Comptabilite Centrale. PIN actuel : " + st.session_state.pin)
         with st.form("change_pin_inv"):
+            nom_agent_urg_pin = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_pin", placeholder="Ex: Diane")
             old_pin = st.text_input("Ancien code PIN *", type="password")
             new_pin = st.text_input("Nouveau code PIN (4 chiffres) *", type="password")
             confirm_pin = st.text_input("Confirmer nouveau PIN *", type="password")
             submit = st.form_submit_button("Changer le code PIN", type="primary", width='stretch')
             if submit:
-                if hashlib.sha256(old_pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
+                est_urgence_pin = (old_pin == st.session_state.get("CODE_URGENCE_PDG", "") and old_pin != ""and nom_agent_urg_pin.strip() != "")
+                if not est_urgence_pin and hashlib.sha256(old_pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
                     st.error("Ancien code PIN incorrect")
                 elif len(new_pin) < 4:
                     st.error("PIN trop court, min 4 chiffres")
@@ -2263,10 +2301,11 @@ elif menu == "Comptabilite Centrale":
             st.info("PIN PDG actuel — même que Compta Privée")
     with tabs[5]:
         st.markdown("**📄 Rapports PDF pour le PDG — Journalier / Mensuel / Annuel — Prêt à envoyer sur WhatsApp**")
+        nom_agent_urg_rapport = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_rapport", placeholder="Ex: Diane")
         pin_rapport = st.text_input("PIN Propriétaire pour voir les rapports", type="password", key="pin_rapport")
-        if hashlib.sha256(pin_rapport.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
-            if pin_rapport:
-                st.error("PIN incorrect")
+        est_urgence_rapport = (pin_rapport == st.session_state.get("CODE_URGENCE_PDG", "") and pin_rapport != "" and nom_agent_urg_rapport.strip() != "")
+        if not est_urgence_rapport and hashlib.sha256(pin_rapport.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
+            st.error("PIN incorrect")
             st.info("Entre le PIN PDG pour débloquer les rapports PDF.")
         else:
             st.success("Accès rapports débloqué")
@@ -2406,7 +2445,7 @@ elif menu == "Compta Privee":
                         st.success(f"PIN modifie avec succes ! Nouveau PIN : {new_pin}")
                     else:
                         st.error("PIN trop court (4 chiffres min)")
-                st.caption(f"PIN actuel : {st.session_state.pin}")
+
         with c_sec2:
             st.write("")
             if st.button("🔒 Verrouiller Compta Privee", width='stretch'):
@@ -2416,14 +2455,18 @@ elif menu == "Compta Privee":
 elif menu == "⚙️ Administration":
     st.title("⚙️ Administration - Zone PDG")
     st.info("Page réservée au PDG. Remise à zéro pour le lancement officiel.")
-    with st.expander("🔒 Zone PDG - Remise à zéro"):
+    with st.expander("🚨 Zone PDG - Remise à zéro pour lancement officiel"):
         mdp = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_reset")
-        if mdp == st.secrets.get("PDG_PASSWORD", "") and mdp != "":
-            st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
-            st.info("Gardé : Produits + Diane + Paramètres + Zones livraison. Effacé : Clients, Commandes, Lignes, Paiements, Bons achat, Distributeurs, Fidélité, Témoignages, Stock mouvements.")
-            c1 = st.checkbox("Je confirme, effacer tous les tests", key="reset_c1")
-            c2 = st.checkbox("J'ai fait une sauvegarde dans Supabase", key="reset_c2")
-            if c1 and c2:
+        nom_agent_urg = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_reset", placeholder="Ex: Diane")
+        ok_acces, qui_a_fait, est_urgence = verifier_acces(mdp, nom_agent_urg)
+        if ok_acces:
+          if est_urgence:
+              st.success(f"✅ Accès Urgence débloqué pour {nom_agent_urg} - Tout ce que tu fais sera tracé 🚨")
+              st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
+              st.info("Gardé : Produits + Diane + Paramètres + Zones livraison. Effacé : Clients, Commandes, Lignes, Paiements, Bons achat, Distributeurs, Fidélité, Témoignages, Stock mouvements.")
+              c1 = st.checkbox("Je confirme, effacer tous les tests", key="reset_c1")
+              c2 = st.checkbox("J'ai fait une sauvegarde dans Supabase", key="reset_c2")
+          if c1 and c2:
                 if st.button("🔄 REMISE À ZÉRO - MODE LANCEMENT", type="primary", key="btn_reset_lancement"):
                     try:
                         for tbl in ["clients","commandes","lignes_commandes","paiements","bons_achat","distributeurs","fidelite","temoignages","stock_mouvements"]:
