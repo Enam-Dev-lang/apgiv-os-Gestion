@@ -1547,7 +1547,7 @@ elif menu == "Magasin & Restockage":
     with tab3:
         n_nom = st.text_input("Nom du nouveau produit *")
         n_prix = st.number_input("Prix Unitaire FCFA **", min_value=100, value=10000, step=500)
-        n_prix_gros = st.number_input("Prix Gros FCFA", min_value=100, value=8000, step=500)
+        n_prix_gros = st.number_input("Prix Gros FCFA (0 = pas de prix de gros)", min_value=0, value=0, step=500)
         n_stock = st.number_input("Stock initial *", min_value=0, value=20)
         n_lot = st.text_input("Lot", placeholder="AP-25-01")
         n_peremption = st.text_input("Peremption", placeholder="01/2027")
@@ -1555,7 +1555,7 @@ elif menu == "Magasin & Restockage":
             if n_nom:
                 try:
                     slug_produit = n_nom.lower().strip().replace(" ", "-").replace("é", "e").replace("è", "e").replace("ê", "e").replace("à", "a")
-                    supa_insert("produits", {"slug": slug_produit, "nom": n_nom, "famille": "Ango Power", "prix_fcfa": int(n_prix), "prix_gros_fcfa": int(n_prix_gros), "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True, "seuil_alerte": 10})
+                    supa_insert("produits", {"slug": slug_produit, "nom": n_nom, "famille": "Ango Power", "prix_fcfa": int(n_prix), "prix_gros_fcfa": int(n_prix_gros) if int(n_prix_gros) > 0 else None, "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True, "seuil_alerte": 10})
                     st.session_state.stock = charger_produits_supabase()
                     st.success(f"{n_nom} cree dans Supabase !")
                     st.rerun()
