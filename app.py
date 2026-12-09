@@ -1554,7 +1554,8 @@ elif menu == "Magasin & Restockage":
         if st.button("Creer produit dans Supabase", type="primary"):
             if n_nom:
                 try:
-                    supa_insert("produits", {"nom": n_nom, "prix_fcfa": int(n_prix), "prix_gros_fcfa": int(n_prix_gros), "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True})
+                    slug_produit = n_nom.lower().strip().replace(" ", "-").replace("é", "e").replace("è", "e").replace("ê", "e").replace("à", "a")
+                    supa_insert("produits", {"slug": slug_produit, "nom": n_nom, "famille": "Ango Power", "prix_fcfa": int(n_prix), "prix_gros_fcfa": int(n_prix_gros), "stock_actuel": int(n_stock), "lot": n_lot, "peremption": n_peremption, "actif": True, "seuil_alerte": 10})
                     st.session_state.stock = charger_produits_supabase()
                     st.success(f"{n_nom} cree dans Supabase !")
                     st.rerun()
