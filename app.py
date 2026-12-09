@@ -1560,10 +1560,11 @@ elif menu == "Magasin & Restockage":
                     st.success(f"{n_nom} cree dans Supabase !")
                     st.rerun()
                 except Exception as e:
-                    st.error(f"Erreur Supabase : {e}")
-            else:
-                st.error("Nom obligatoire")
-
+                    if "409" in str(e) or "Conflict" in str(e):
+                        st.warning("Ce produit existe deja. Change le nom ou modifie le stock dans Inventaire.")
+                    else:
+                        st.error("Erreur lors de la creation. Reessaie ou contacte le developpeur Enam")
+            
 elif menu == "Clients & Livraison":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">CLIENTS & LIVRAISON - FICHIER CLIENTS + ZONES</div></div>', unsafe_allow_html=True)
     t1,t2 = st.tabs(["Liste Clients", "Nouveau Client + Zones"])
