@@ -2236,6 +2236,9 @@ elif menu == "Comptabilite Centrale":
                         all_data[today_str] = today_data
                         save_caisse(all_data)
                         st.rerun()
+                        st.write("DEBUG - Nombre produits:", len(charger_produits_supabase()))
+                        st.write("DEBUG - Contenu:", charger_agents_supabase()[:2])
+                        st.write("DEBUG - Stock en memoire:", len(st.session_state.get("stock", [])))
         with col_b:
             st.markdown("### Vente Manuelle - Credit")
             tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
