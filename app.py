@@ -2334,10 +2334,12 @@ elif menu == "Comptabilite Centrale":
                         st.link_button("Envoyer Facture sur WhatsApp", wa_link)
                         st.session_state.panier_vente = []
                     except Exception as e:
-                        if "409" in str(e) or "Conflict" in str(e):
+                        if "409" in str(e) or "Conflit" in str(e) or "duplicate" in str(e).lower():
                             st.warning("Ce numero de facture existe deja. Change le numero.")
                         else:
-                            st.error("Erreur lors de la creation. Reessaie.")
+                            st.error(f"ERREUR REELLE : {e}")
+                            st.code(str(e))
+            
         with tab_credit:
             st.markdown("**Clients qui doivent encore**")
             st.info("Ici on va afficher les ventes avec Restant > 0. Pour l'instant, va dans Supabase > Table ventes > filtre restant_fcfa > 0.")
