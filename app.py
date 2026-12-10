@@ -2293,54 +2293,54 @@ elif menu == "Comptabilite Centrale":
                 if p.get("Produit") == prod_choisi:
                     prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
 
-        if "panier_vente" not in st.session_state:
-                st.session_state.panier_vente = []
+                    if "panier_vente" not in st.session_state:
+                            st.session_state.panier_vente = []
 
-                c_prix, c_qte = st.columns([2, 1])
-                with c_prix:
-                    prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=prix_defaut, step=100, key="prix_modif")
-                with c_qte:
-                    qte = st.number_input("Qte", min_value=1, value=1, key="qte_credit")
+                            c_prix, c_qte = st.columns([2, 1])
+                            with c_prix:
+                                prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=prix_defaut, step=100, key="prix_modif")
+                            with c_qte:
+                                qte = st.number_input("Qte", min_value=1, value=1, key="qte_credit")
 
-                if st.button("Ajouter au panier", key="add_panier"):
-                    st.session_state.panier_vente.append({"produit_nom": prod_choisi, "prix_unitaire_fcfa": int(prix_vente), "quantite": int(qte), "sous_total": int(prix_vente * qte)})
-                    st.rerun()
+                            if st.button("Ajouter au panier", key="add_panier"):
+                                st.session_state.panier_vente.append({"produit_nom": prod_choisi, "prix_unitaire_fcfa": int(prix_vente), "quantite": int(qte), "sous_total": int(prix_vente * qte)})
+                                st.rerun()
 
-                if st.session_state.panier_vente:
-                    st.dataframe(pd.DataFrame(st.session_state.panier_vente), use_container_width=True)
-                    if st.button("Vider panier", key="vider_panier"):
-                        st.session_state.panier_vente = []
-                        st.rerun()
-                    total = sum([x["sous_total"] for x in st.session_state.panier_vente])
-                    st.markdown(f"### TOTAL: {total} FCFA")
-                    avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, max_value=total, value=0, step=500, key="avance_credit")
-                    restant = total - avance
-                    st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
-
-                    if st.button("Valider Vente + Facture PDF", type="primary", key="valider_credit"):
-                        if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
-                            st.error("Nom, Telephone et Vendeur obligatoires")
-                        else:
-                            statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
-                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "total_fcfa": int(total), "avance_fcfa": int(avance), "restant_fcfa": int(restant), "statut": statut, "vendeur": vendeur_v}
-                            try:
-                                supa_insert("ventes", vente_data)
-                                # Items
-                                for it in st.session_state.panier_vente:
-                                    # On lie par numero, on recupere vente_id apres - pour simplifier on enregistre aussi dans ventes_items avec numero_facture si tu ajoutes la colonne
-                                    pass
-                                    st.success(f"Vente {numero_facture} enregistree ! Total {total} | Avance {avance} | Restant {restant}")
-                                    pdf_bytes = generer_facture_pdf_apgiv(vente_data, st.session_state.panier_vente)
-                                    st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"{numero_facture}.pdf", mime="application/pdf", key="dl_pdf")
-                                    msg = f"Bonjour {nom_client}, voici votre facture APGIV {numero_facture}. Total: {total} FCFA, Avance: {avance} FCFA, Restant a payer: {restant} FCFA. Service Client: 90 98 11 91 / 99 12 88 18. Merci !"
-                                    wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
-                                    st.link_button("Envoyer Facture sur WhatsApp", wa_link)
+                            if st.session_state.panier_vente:
+                                st.dataframe(pd.DataFrame(st.session_state.panier_vente), use_container_width=True)
+                                if st.button("Vider panier", key="vider_panier"):
                                     st.session_state.panier_vente = []
-                            except Exception as e:
-                                if "409" in str(e) or "Conflict" in str(e):
-                                    st.warning("Ce numero de facture existe deja. Change le numero.")
+                                    st.rerun()
+                                total = sum([x["sous_total"] for x in st.session_state.panier_vente])
+                                st.markdown(f"### TOTAL: {total} FCFA")
+                                avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, max_value=total, value=0, step=500, key="avance_credit")
+                                restant = total - avance
+                            st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
+
+                            if st.button("Valider Vente + Facture PDF", type="primary", key="valider_credit"):
+                                if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
+                                    st.error("Nom, Telephone et Vendeur obligatoires")
                                 else:
-                                     st.error("Erreur lors de la creation. Reessaie.")
+                                    statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
+                                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "total_fcfa": int(total), "avance_fcfa": int(avance), "restant_fcfa": int(restant), "statut": statut, "vendeur": vendeur_v}
+                                    try:
+                                        supa_insert("ventes", vente_data)
+                                        # Items
+                                        for it in st.session_state.panier_vente:
+                                            # On lie par numero, on recupere vente_id apres - pour simplifier on enregistre aussi dans ventes_items avec numero_facture si tu ajoutes la colonne
+                                            pass
+                                            st.success(f"Vente {numero_facture} enregistree ! Total {total} | Avance {avance} | Restant {restant}")
+                                            pdf_bytes = generer_facture_pdf_apgiv(vente_data, st.session_state.panier_vente)
+                                            st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"{numero_facture}.pdf", mime="application/pdf", key="dl_pdf")
+                                            msg = f"Bonjour {nom_client}, voici votre facture APGIV {numero_facture}. Total: {total} FCFA, Avance: {avance} FCFA, Restant a payer: {restant} FCFA. Service Client: 90 98 11 91 / 99 12 88 18. Merci !"
+                                            wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
+                                            st.link_button("Envoyer Facture sur WhatsApp", wa_link)
+                                            st.session_state.panier_vente = []
+                                    except Exception as e:
+                                        if "409" in str(e) or "Conflict" in str(e):
+                                            st.warning("Ce numero de facture existe deja. Change le numero.")
+                                        else:
+                                            st.error("Erreur lors de la creation. Reessaie.")
 
         with tab_credit:
             st.markdown("**Clients qui doivent encore**")
