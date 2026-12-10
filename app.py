@@ -2235,13 +2235,13 @@ elif menu == "Comptabilite Centrale":
                     save_caisse(all_data)
                     st.rerun()
 
-            st.markdown("### Vente Manuelle - Credit")
-            tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
-            with tab_vente:
-                type_client = st.selectbox("Type de client", ["Agent Commercial", "Consommateur Habituel"], key="type_cli_vente")
-                nom_client = st.text_input("Nom du client *", placeholder="Ex: Kossi Mensah", key="nom_cli_vente")
-                tel_client = st.text_input("Telephone WhatsApp *", placeholder="Ex: 22890123456 - sans +", key="tel_cli_vente")
-                # --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
+    st.markdown("### Vente Manuelle - Credit")
+    tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
+    with tab_vente:
+        type_client = st.selectbox("Type de client", ["Agent Commercial", "Consommateur"], key="type_credit")
+        nom_client = st.text_input("Nom du client *", placeholder="Ex: Kossi Mensah", key="nom_credit")
+        tel_client = st.text_input("Telephone WhatsApp *", placeholder="Ex: 22890123456", key="tel_credit")
+        # --- VENDEUR - SAISIE NOM + CODE + VERIFICATION ---
         agents_dispo = st.session_state.get("agents", [])
         if not agents_dispo:
             try:
@@ -2252,9 +2252,9 @@ elif menu == "Comptabilite Centrale":
         st.markdown("**Vendeur - Agent (Saisie + Controle)**")
         col_nom_v, col_code_v = st.columns(2)
         with col_nom_v:
-            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_vendeur_saisi")
+            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_v_credit")
         with col_code_v:
-            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_vendeur_saisi", type="password")
+            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_v_credit")
         vendeur_v = ""
         vendeur_valide = False
         if nom_vendeur_saisi and code_vendeur_saisi:
@@ -2274,7 +2274,7 @@ elif menu == "Comptabilite Centrale":
         else:
             st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
 
-        numero_facture = st.text_input("N Facture *", value=f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M')}", key="num_fact")
+        numero_facture = st.text_input("N Facture *", value=f"APGIV-{datetime.now().strftime('%Y%m%d%H%M%S')}", key="num_facture_credit")
         date_vente = st.date_input("Date de vente", key="date_vente_credit")
 
         st.divider()
@@ -2282,6 +2282,7 @@ elif menu == "Comptabilite Centrale":
         produits_list = st.session_state.get("stock", [])
         noms_produits = [p.get("Produit", "") for p in produits_list if p.get("Produit")]
 
+        # --- PRODUIT : SI PAS DE PRODUITS / SINON ---
         if not noms_produits:
             st.warning("Va d'abord sur Inventaire pour charger les produits, puis reviens ici.")
             prod_choisi = st.text_input("Nom du produit (manuel)", placeholder="Ex: Ango Power", key="prod_manuel_credit")
@@ -2293,55 +2294,50 @@ elif menu == "Comptabilite Centrale":
                 if p.get("Produit") == prod_choisi:
                     prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
 
-                    if "panier_vente" not in st.session_state:
-                            st.session_state.panier_vente = []
-
-                            c_prix, c_qte = st.columns([2, 1])
-                            with c_prix:
-                                prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=prix_defaut, step=100, key="prix_modif")
-                            with c_qte:
-                                qte = st.number_input("Qte", min_value=1, value=1, key="qte_credit")
-
-                            if st.button("Ajouter au panier", key="add_panier"):
-                                st.session_state.panier_vente.append({"produit_nom": prod_choisi, "prix_unitaire_fcfa": int(prix_vente), "quantite": int(qte), "sous_total": int(prix_vente * qte)})
-                                st.rerun()
-
-                            if st.session_state.panier_vente:
-                                st.dataframe(pd.DataFrame(st.session_state.panier_vente), use_container_width=True)
-                                if st.button("Vider panier", key="vider_panier"):
-                                    st.session_state.panier_vente = []
-                                    st.rerun()
-                                total = sum([x["sous_total"] for x in st.session_state.panier_vente])
-                                st.markdown(f"### TOTAL: {total} FCFA")
-                                avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, max_value=total, value=0, step=500, key="avance_credit")
-                                restant = total - avance
-                                st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
-
-                            if st.button("Valider Vente + Facture PDF", type="primary", key="valider_credit"):
-                                if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
-                                    st.error("Nom, Telephone et Vendeur obligatoires")
-                                else:
-                                    statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
-                                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "total_fcfa": int(total), "avance_fcfa": int(avance), "restant_fcfa": int(restant), "statut": statut, "vendeur": vendeur_v}
-                                    try:
-                                        supa_insert("ventes", vente_data)
-                                        # Items
-                                        for it in st.session_state.panier_vente:
-                                            # On lie par numero, on recupere vente_id apres - pour simplifier on enregistre aussi dans ventes_items avec numero_facture si tu ajoutes la colonne
-                                            pass
-                                            st.success(f"Vente {numero_facture} enregistree ! Total {total} | Avance {avance} | Restant {restant}")
-                                            pdf_bytes = generer_facture_pdf_apgiv(vente_data, st.session_state.panier_vente)
-                                            st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"{numero_facture}.pdf", mime="application/pdf", key="dl_pdf")
-                                            msg = f"Bonjour {nom_client}, voici votre facture APGIV {numero_facture}. Total: {total} FCFA, Avance: {avance} FCFA, Restant a payer: {restant} FCFA. Service Client: 90 98 11 91 / 99 12 88 18. Merci !"
-                                            wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
-                                            st.link_button("Envoyer Facture sur WhatsApp", wa_link)
-                                            st.session_state.panier_vente = []
-                                    except Exception as e:
-                                        if "409" in str(e) or "Conflict" in str(e):
-                                            st.warning("Ce numero de facture existe deja. Change le numero.")
-                                        else:
-                                            st.error("Erreur lors de la creation. Reessaie.")
-
+        # --- PRIX / QTE / PANIER : DEHORS DU IF / ELSE, ALIGNE AVEC "if not noms_produits" ---
+        if "panier_vente" not in st.session_state:
+            st.session_state.panier_vente = []
+        c_prix, c_qte = st.columns([2, 1])
+        with c_prix:
+            prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=int(prix_defaut), key="prix_credit")
+        with c_qte:
+            qte = st.number_input("Qte", min_value=1, value=1, key="qte_credit")
+        if st.button("Ajouter au panier", key="add_panier"):
+            st.session_state.panier_vente.append({"produit_nom": prod_choisi, "prix_unitaire": prix_vente, "quantite": qte, "sous_total": prix_vente * qte})
+            st.rerun()
+        if st.session_state.panier_vente:
+            st.dataframe(pd.DataFrame(st.session_state.panier_vente), use_container_width=True)
+            if st.button("Vider panier", key="vider_panier"):
+                st.session_state.panier_vente = []
+                st.rerun()
+            total = sum([x["sous_total"] for x in st.session_state.panier_vente])
+            st.markdown(f"**TOTAL : {total} FCFA**")
+            avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, value=0, key="avance_credit")
+            restant = total - avance
+            st.markdown(f"**AVANCE: {avance} FCFA | RESTANT: {restant} FCFA**")
+            if st.button("Valider Vente + Facture PDF", type="primary", key="valider_vente"):
+                if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
+                    st.error("Nom, Telephone et Vendeur obligatoires")
+                else:
+                    statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
+                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "tel_client": tel_client, "vendeur": vendeur_v, "total": total, "avance": avance, "restant": restant, "statut": statut}
+                    try:
+                        supa_insert("ventes", vente_data)
+                        for it in st.session_state.panier_vente:
+                            # On lie par numero, on recupere vente_id apres
+                            pass
+                        st.success(f"Vente {numero_facture} enregistree")
+                        pdf_bytes = generer_facture_pdf_apgiv(vente_data, st.session_state.panier_vente, nom_client, tel_client, vendeur_v)
+                        st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
+                        msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
+                        wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
+                        st.link_button("Envoyer Facture sur WhatsApp", wa_link)
+                        st.session_state.panier_vente = []
+                    except Exception as e:
+                        if "409" in str(e) or "Conflict" in str(e):
+                            st.warning("Ce numero de facture existe deja. Change le numero.")
+                        else:
+                            st.error("Erreur lors de la creation. Reessaie.")
         with tab_credit:
             st.markdown("**Clients qui doivent encore**")
             st.info("Ici on va afficher les ventes avec Restant > 0. Pour l'instant, va dans Supabase > Table ventes > filtre restant_fcfa > 0.")
