@@ -2215,36 +2215,33 @@ elif menu == "Comptabilite Centrale":
                         save_caisse(all_data)
                         st.rerun()
     with tabs[1]:
-        col_a, col_b = st.columns(2)
-        with col_a:
-            st.markdown("**Sortie**")
-            with st.form("depense"):
-                user_dep = st.text_input("Qui sort ? *")
-                montant = st.number_input("Montant", 100, step=500)
-                methode = st.selectbox("Méthode", METHODS_CAISSE)
-                motif = st.selectbox("Motif", ["Retrait proprio", "Achat stock", "Crédit", "Loyer", "Transport", "Autre"])
-                note = st.text_area("Justification *")
-                pin = st.text_input("PIN si >50k", type="password") if montant >= SEUIL_ALERTE_CAISSE else ""
-                if st.form_submit_button("Enregistrer Dépense", type="primary"):
-                    if not user_dep or not note:
-                        st.error("User + justification obligatoires")
-                    elif montant >= SEUIL_ALERTE_CAISSE and hashlib.sha256(pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
-                        st.error("PIN incorrect")
-                    else:
-                        today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "user": user_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
-                        add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note}")
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        st.rerun()
-        with col_b:
+        st.markdown("**Sortie**")
+        with st.form("depense"):
+            user_dep = st.text_input("Qui sort ? *")
+            montant = st.number_input("Montant", 100, step=500)
+            methode = st.selectbox("Méthode", METHODS_CAISSE)
+            motif = st.selectbox("Motif", ["Retrait proprio", "Achat stock", "Crédit", "Loyer", "Transport", "Autre"])
+            note = st.text_area("Justification *")
+            pin = st.text_input("PIN si >50k", type="password") if montant >= SEUIL_ALERTE_CAISSE else ""
+            if st.form_submit_button("Enregistrer Dépense", type="primary"):
+                if not user_dep or not note:
+                    st.error("User + justification obligatoires")
+                elif montant >= SEUIL_ALERTE_CAISSE and hashlib.sha256(pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
+                    st.error("PIN incorrect")
+                else:
+                    today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "user": user_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
+                    add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note}")
+                    all_data[today_str] = today_data
+                    save_caisse(all_data)
+                    st.rerun()
+
             st.markdown("### Vente Manuelle - Credit")
             tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
-
             with tab_vente:
                 type_client = st.selectbox("Type de client", ["Agent Commercial", "Consommateur Habituel"], key="type_cli_vente")
                 nom_client = st.text_input("Nom du client *", placeholder="Ex: Kossi Mensah", key="nom_cli_vente")
                 tel_client = st.text_input("Telephone WhatsApp *", placeholder="Ex: 22890123456 - sans +", key="tel_cli_vente")
-# --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
+                # --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
         agents_dispo = st.session_state.get("agents", [])
         if not agents_dispo:
             try:
