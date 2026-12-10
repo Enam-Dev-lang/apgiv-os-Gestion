@@ -2342,19 +2342,19 @@ elif menu == "Comptabilite Centrale":
                                 else:
                                      st.error("Erreur lors de la creation. Reessaie.")
 
-    with tab_credit:
-        st.markdown("**Clients qui doivent encore**")
-        st.info("Ici on va afficher les ventes avec Restant > 0. Pour l'instant, va dans Supabase > Table ventes > filtre restant_fcfa > 0.")
-        st.markdown("Filtre rapide :")
-        filtre_type = st.selectbox("Filtrer par type", ["Tous", "Agent Commercial", "Consommateur Habituel"], key="filtre_credit")
+        with tab_credit:
+            st.markdown("**Clients qui doivent encore**")
+            st.info("Ici on va afficher les ventes avec Restant > 0. Pour l'instant, va dans Supabase > Table ventes > filtre restant_fcfa > 0.")
+            st.markdown("Filtre rapide :")
+            filtre_type = st.selectbox("Filtrer par type", ["Tous", "Agent Commercial", "Consommateur Habituel"], key="filtre_credit")
 
-    with tab_rappel:
-        st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
-        st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
-        nom_r = st.text_input("Nom client pour rappel", key="rappel_nom")
-        rest_r = st.number_input("Restant du client", min_value=0, value=0, key="rappel_rest")
-        num_r = st.text_input("N Facture pour rappel", key="rappel_num")
-        tel_r = st.text_input("Telephone WhatsApp du client", placeholder="228...", key="rappel_tel")
+        with tab_rappel:
+            st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
+            st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
+            nom_r = st.text_input("Nom client pour rappel", key="rappel_nom")
+            rest_r = st.number_input("Restant du client", min_value=0, value=0, key="rappel_rest")
+            num_r = st.text_input("N Facture pour rappel", key="rappel_num")
+            tel_r = st.text_input("Telephone WhatsApp du client", placeholder="228...", key="rappel_tel")
         if st.button("Generer Message Rappel WhatsApp", key="btn_rappel"):
             msg_r = f"Bonjour {nom_r}, c'est APGIV. Petit rappel : il vous reste {rest_r} FCFA a regler pour votre facture {num_r}. Merci de passer regler cette semaine. Service Client : 90 98 11 91 / 99 12 88 18. 🙏"
             wa_r = f"https://wa.me/{tel_r}?text={urllib.parse.quote(msg_r)}"
