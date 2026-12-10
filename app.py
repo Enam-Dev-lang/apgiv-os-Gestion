@@ -2244,27 +2244,123 @@ elif menu == "Comptabilite Centrale":
                 type_client = st.selectbox("Type de client", ["Agent Commercial", "Consommateur Habituel"], key="type_cli_vente")
                 nom_client = st.text_input("Nom du client *", placeholder="Ex: Kossi Mensah", key="nom_cli_vente")
                 tel_client = st.text_input("Telephone WhatsApp *", placeholder="Ex: 22890123456 - sans +", key="tel_cli_vente")
-                vendeur_v = st.text_input("Vendeur *", key="vendeur_credit")
-                numero_facture = st.text_input("N Facture", value=f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M')}", key="num_fact")
-                date_vente = st.date_input("Date de vente", key="date_vente_credit")
+# --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
+        agents_dispo = st.session_state.get("agents", [])
+        if not agents_dispo:
+            try:
+                agents_dispo = charger_agents_supabase()
+                st.session_state.agents = agents_dispo
+            except:
+                agents_dispo = []
+        st.markdown("**Vendeur - Agent (Saisie + Controle)**")
+        col_nom_v, col_code_v = st.columns(2)
+        with col_nom_v:
+            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_vendeur_saisi")
+        with col_code_v:
+            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_vendeur_saisi", type="password")
+        vendeur_v = ""
+        vendeur_valide = False
+        if nom_vendeur_saisi and code_vendeur_saisi:
+            trouve = None
+            for a in agents_dispo:
+                nom_bdd = str(a.get("Nom", "")).strip().lower()
+                code_bdd = str(a.get("Code", "")).strip().upper()
+                if nom_bdd == nom_vendeur_saisi.strip().lower() and code_bdd == code_vendeur_saisi.strip().upper():
+                    trouve = a
+                    break
+            if trouve:
+                vendeur_v = f"{trouve['Nom']} ({trouve['Code']})"
+                vendeur_valide = True
+                st.success(f"✅ Agent verifie : {vendeur_v}")
+            else:
+                st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
+        else:
+            st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")                # --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
+        agents_dispo = st.session_state.get("agents", [])
+        if not agents_dispo:
+            try:
+                agents_dispo = charger_agents_supabase()
+                st.session_state.agents = agents_dispo
+            except:
+                agents_dispo = []
+        st.markdown("**Vendeur - Agent (Saisie + Controle)**")
+        col_nom_v, col_code_v = st.columns(2)
+        with col_nom_v:
+            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_vendeur_saisi")
+        with col_code_v:
+            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_vendeur_saisi", type="password")
+        vendeur_v = ""
+        vendeur_valide = False
+        if nom_vendeur_saisi and code_vendeur_saisi:
+            trouve = None
+            for a in agents_dispo:
+                nom_bdd = str(a.get("Nom", "")).strip().lower()
+                code_bdd = str(a.get("Code", "")).strip().upper()
+                if nom_bdd == nom_vendeur_saisi.strip().lower() and code_bdd == code_vendeur_saisi.strip().upper():
+                    trouve = a
+                    break
+            if trouve:
+                vendeur_v = f"{trouve['Nom']} ({trouve['Code']})"
+                vendeur_valide = True
+                st.success(f"✅ Agent verifie : {vendeur_v}")
+            else:
+                st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
+        else:
+            st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
+        # --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
+        agents_dispo = st.session_state.get("agents", [])
+        if not agents_dispo:
+            try:
+                agents_dispo = charger_agents_supabase()
+                st.session_state.agents = agents_dispo
+            except:
+                agents_dispo = []
+        st.markdown("**Vendeur - Agent (Saisie + Controle)**")
+        col_nom_v, col_code_v = st.columns(2)
+        with col_nom_v:
+            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_vendeur_saisi")
+        with col_code_v:
+            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_vendeur_saisi", type="password")
+        vendeur_v = ""
+        vendeur_valide = False
+        if nom_vendeur_saisi and code_vendeur_saisi:
+            trouve = None
+            for a in agents_dispo:
+                nom_bdd = str(a.get("Nom", "")).strip().lower()
+                code_bdd = str(a.get("Code", "")).strip().upper()
+                if nom_bdd == nom_vendeur_saisi.strip().lower() and code_bdd == code_vendeur_saisi.strip().upper():
+                    trouve = a
+                    break
+            if trouve:
+                vendeur_v = f"{trouve['Nom']} ({trouve['Code']})"
+                vendeur_valide = True
+                st.success(f"✅ Agent verifie : {vendeur_v}")
+            else:
+                st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
+        else:
+            st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
 
-                st.divider()
-                st.markdown("**Produits - Prix modifiable**")
-                produits_list = st.session_state.get("stock", [])
-                noms_produits = [p.get("Produit", "") for p in produits_list if p.get("Produit")]
+        numero_facture = st.text_input("N Facture *", value=f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M')}", key="num_fact")
+        date_vente = st.date_input("Date de vente", key="date_vente_credit")
 
-                if not noms_produits:
-                   st.warning("Va d'abord sur Inventaire pour charger les produits, puis reviens ici.")
-                   prod_choisi = st.text_input("Nom du produit (manuel)", placeholder="Ex: Ango Power", key="prod_manuel_credit")
-                   prix_defaut = 0
-                else:
-                    prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
-                    prix_defaut = 0
-                    for p in produits_list:
-                        if p.get("Produit") == prod_choisi:
-                            prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
-                if "panier_vente" not in st.session_state:
-                    st.session_state.panier_vente = []
+        st.divider()
+        st.markdown("**Produits - Prix modifiable**")
+        produits_list = st.session_state.get("stock", [])
+        noms_produits = [p.get("Produit", "") for p in produits_list if p.get("Produit")]
+
+        if not noms_produits:
+            st.warning("Va d'abord sur Inventaire pour charger les produits, puis reviens ici.")
+            prod_choisi = st.text_input("Nom du produit (manuel)", placeholder="Ex: Ango Power", key="prod_manuel_credit")
+            prix_defaut = 0
+        else:
+            prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
+            prix_defaut = 0
+            for p in produits_list:
+                if p.get("Produit") == prod_choisi:
+                    prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
+
+        if "panier_vente" not in st.session_state:
+                st.session_state.panier_vente = []
 
                 c_prix, c_qte = st.columns([2, 1])
                 with c_prix:
@@ -2288,7 +2384,7 @@ elif menu == "Comptabilite Centrale":
                     st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
 
                     if st.button("Valider Vente + Facture PDF", type="primary", key="valider_credit"):
-                        if not nom_client or not tel_client or not vendeur_v:
+                        if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
                             st.error("Nom, Telephone et Vendeur obligatoires")
                         else:
                             statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
