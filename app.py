@@ -2315,7 +2315,7 @@ elif menu == "Comptabilite Centrale":
                                 st.markdown(f"### TOTAL: {total} FCFA")
                                 avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, max_value=total, value=0, step=500, key="avance_credit")
                                 restant = total - avance
-                            st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
+                                st.markdown(f"**AVANCE: {avance} FCFA  |  RESTANT: {restant} FCFA**")
 
                             if st.button("Valider Vente + Facture PDF", type="primary", key="valider_credit"):
                                 if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
