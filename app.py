@@ -2236,9 +2236,6 @@ elif menu == "Comptabilite Centrale":
                         all_data[today_str] = today_data
                         save_caisse(all_data)
                         st.rerun()
-                        st.write("DEBUG - Nombre produits:", len(charger_produits_supabase()))
-                        st.write("DEBUG - Contenu:", charger_agents_supabase()[:2])
-                        st.write("DEBUG - Stock en memoire:", len(st.session_state.get("stock", [])))
         with col_b:
             st.markdown("### Vente Manuelle - Credit")
             tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
@@ -2253,16 +2250,28 @@ elif menu == "Comptabilite Centrale":
 
                 st.divider()
                 st.markdown("**Produits - Prix modifiable**")
-                produits_list = charger_produits_supabase()
-                noms_produits = [p.get("Produits", "") for p in produits_list if p.get("Produits", "")]
+                produits_list = st.session_state.get("stock", [])
+                st.write(f"Produits trouves : {len(produits_list)}") # <-- ca, c'est ton DEBUG, il va s'afficher juste au-dessus de la liste
 
+                noms_produits = [p.get("Produit", "") for p in produits_list if p.get("Produit")]
+
+                if not noms_produits:
+                   st.warning("Va d'abord sur Inventaire pour charger les produits, puis reviens ici.")
+                   prod_choisi = st.text_input("Nom du produit (manuel)", placeholder="Ex: Ango Power", key="prod_manuel_credit")
+                   prix_defaut = 0
+                else:
+                    prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
+                    prix_defaut = 0
+                    for p in produits_list:
+                        if p.get("Produit") == prod_choisi:
+                            prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
                 if "panier_vente" not in st.session_state:
                     st.session_state.panier_vente = []
 
                 prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
                 prix_defaut = 0
                 for p in produits_list:
-                    if p.get("Produits") == prod_choisi:
+                    if p.get("Produit") == prod_choisi:
                         prix_defaut = int(p.get("Prix_Unitaire", 0) or 0)
                 c_prix, c_qte = st.columns([2, 1])
                 with c_prix:
