@@ -2333,6 +2333,9 @@ elif menu == "Comptabilite Centrale":
                         msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
                         wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
                         st.link_button("Envoyer Facture sur WhatsApp", wa_link)
+                        import time
+                        nouveau_numero = f"APGIV-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+                        st.session_state["num_facture_credit"] = nouveau_numero
                         st.session_state.panier_vente = []
                     except Exception as e:
                         if "409" in str(e) or "Conflit" in str(e) or "duplicate" in str(e).lower():
