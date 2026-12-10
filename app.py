@@ -2307,38 +2307,6 @@ elif menu == "Comptabilite Centrale":
                 st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
         else:
             st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
-        # --- VENDEUR = SAISIE NOM + CODE + VERIFICATION ---
-        agents_dispo = st.session_state.get("agents", [])
-        if not agents_dispo:
-            try:
-                agents_dispo = charger_agents_supabase()
-                st.session_state.agents = agents_dispo
-            except:
-                agents_dispo = []
-        st.markdown("**Vendeur - Agent (Saisie + Controle)**")
-        col_nom_v, col_code_v = st.columns(2)
-        with col_nom_v:
-            nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_vendeur_saisi")
-        with col_code_v:
-            code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_vendeur_saisi", type="password")
-        vendeur_v = ""
-        vendeur_valide = False
-        if nom_vendeur_saisi and code_vendeur_saisi:
-            trouve = None
-            for a in agents_dispo:
-                nom_bdd = str(a.get("Nom", "")).strip().lower()
-                code_bdd = str(a.get("Code", "")).strip().upper()
-                if nom_bdd == nom_vendeur_saisi.strip().lower() and code_bdd == code_vendeur_saisi.strip().upper():
-                    trouve = a
-                    break
-            if trouve:
-                vendeur_v = f"{trouve['Nom']} ({trouve['Code']})"
-                vendeur_valide = True
-                st.success(f"✅ Agent verifie : {vendeur_v}")
-            else:
-                st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
-        else:
-            st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
 
         numero_facture = st.text_input("N Facture *", value=f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M')}", key="num_fact")
         date_vente = st.date_input("Date de vente", key="date_vente_credit")
