@@ -2251,7 +2251,7 @@ elif menu == "Comptabilite Centrale":
                 st.divider()
                 st.markdown("**Produits - Prix modifiable**")
                 produits_list = charger_produits_supabase()
-                noms_produits = [p.get("nom", "") for p in produits_list]
+                noms_produits = [p.get("Produits", "") for p in produits_list if p.get("Produits", "")]
 
                 if "panier_vente" not in st.session_state:
                     st.session_state.panier_vente = []
@@ -2259,8 +2259,8 @@ elif menu == "Comptabilite Centrale":
                 prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
                 prix_defaut = 0
                 for p in produits_list:
-                    if p.get("nom") == prod_choisi:
-                        prix_defaut = int(p.get("prix_fcfa", 0))
+                    if p.get("Produits") == prod_choisi:
+                        prix_defaut = int(p.get("Prix_Unitaire", 0) or 0)
                 c_prix, c_qte = st.columns([2, 1])
                 with c_prix:
                     prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=prix_defaut, step=100, key="prix_modif")
