@@ -2320,14 +2320,15 @@ elif menu == "Comptabilite Centrale":
                     st.error("Nom, Telephone et Vendeur obligatoires")
                 else:
                     statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
-                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "tel_client": tel_client, "vendeur": vendeur_v, "total": total, "avance": avance, "restant": restant, "statut": statut}
+                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
+                    vente_pdf = {"numero_facture": numero_facture, "date_vente": str(date_vente), "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut} 
                     try:
                         supa_insert("ventes", vente_data)
                         for it in st.session_state.panier_vente:
                             # On lie par numero, on recupere vente_id apres
                             pass
                         st.success(f"Vente {numero_facture} enregistree")
-                        pdf_bytes = generer_facture_pdf_apgiv(vente_data, st.session_state.panier_vente, nom_client, tel_client, vendeur_v)
+                        pdf_bytes = generer_facture_pdf_apgiv(vente_pdf, st.session_state.panier_vente, nom_client, tel_client, vendeur_v)
                         st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
                         msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
                         wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
