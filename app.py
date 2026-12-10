@@ -2251,8 +2251,6 @@ elif menu == "Comptabilite Centrale":
                 st.divider()
                 st.markdown("**Produits - Prix modifiable**")
                 produits_list = st.session_state.get("stock", [])
-                st.write(f"Produits trouves : {len(produits_list)}") # <-- ca, c'est ton DEBUG, il va s'afficher juste au-dessus de la liste
-
                 noms_produits = [p.get("Produit", "") for p in produits_list if p.get("Produit")]
 
                 if not noms_produits:
@@ -2268,11 +2266,6 @@ elif menu == "Comptabilite Centrale":
                 if "panier_vente" not in st.session_state:
                     st.session_state.panier_vente = []
 
-                prod_choisi = st.selectbox("Produit", noms_produits, key="prod_credit")
-                prix_defaut = 0
-                for p in produits_list:
-                    if p.get("Produit") == prod_choisi:
-                        prix_defaut = int(p.get("Prix_Unitaire", 0) or 0)
                 c_prix, c_qte = st.columns([2, 1])
                 with c_prix:
                     prix_vente = st.number_input("Prix de vente FCFA (modifiable)", min_value=0, value=prix_defaut, step=100, key="prix_modif")
