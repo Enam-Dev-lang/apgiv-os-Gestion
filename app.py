@@ -2523,25 +2523,30 @@ elif menu == "Comptabilite Centrale":
             _e3.metric("📱 Écart TMoney", f"{int(_ec.get('TMoney', 0)):,} F")
             _e4.metric("📱 Écart Mixx", f"{int(_ec.get('Mixx', 0)):,} F")
             st.caption(f"Total écarts : {int(sum(_ec.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
-            # --- ROUVRIR / CORRIGER CLOTURE ---
-            st.markdown("---")
-            st.warning("⚠️ Erreur de comptage ? Tu peux rouvrir ici avec le PIN propriétaire.")
-            with st.expander("🔓 Rouvrir / Corriger la clôture"):
-                st.caption(f"Ancien comptage total : {int(sum(today_data.get('comptage_reel', {}).values())):,} F")
-                st.caption(f"Anciens écarts total : {int(sum(today_data.get('ecarts', {}).values())):,} F")
-                pin_reouvrir = st.text_input("PIN Propriétaire pour rouvrir", type="password", key="pin_reouvrir")
-                if st.button("🔓 Rouvrir la Caisse", use_container_width=True):
-                    if pin_reouvrir == st.session_state.pin:  
-                        today_data["cloture"] = False
-                        today_data["heure_cloture"] = ""
-                        today_data["cloture_par"] = ""
-                        today_data["comptage_reel"] = {}
-                        today_data["ecarts"] = {}
-                        add_log_caisse(today_data, "ROUVERTURE", today_data.get("cloture_par",""), 0, "", "Clôture annulée - correction")
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        st.success("Caisse rouverte ! Tu peux refaire la clôture avec le bon montant.")
-                        st.rerun()
+             # --- ROUVRIR / CORRIGER CLOTURE ---
+        st.markdown("---")
+        st.warning("⚠️ Erreur de comptage ? Tu peux rouvrir ici avec Nom + Code agent")
+        with st.expander("🔓 Rouvrir / Corriger la clôture"):
+            st.caption(f"Ancien comptage total : {int(sum(today_data.get('comptage_reel', {}).values())) if isinstance(today_data.get('comptage_reel'), dict) else 0} F")
+            st.caption(f"Anciens écarts total : {int(sum(today_data.get('ecarts', {}).values())) if isinstance(today_data.get('ecarts'), dict) else 0} F")
+            user_re = st.text_input("Qui réouvre ? *", placeholder="Diane", key="qui_reouvre_clot")
+            code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot")
+            if st.button("🔓 Rouvrir la Caisse", use_container_width=True, key="btn_reouvrir_clot"):
+                if not user_re.strip():
+                    st.error("Nom obligatoire")
+                elif not code_re.strip():
+                    st.error("Code agent obligatoire")
+                else:
+                    today_data["cloture"] = False
+                    today_data["heure_cloture"] = ""
+                    today_data["cloture_par"] = ""
+                    today_data["comptage_reel"] = {}
+                    today_data["ecarts"] = {}
+                    add_log_caisse(today_data, "ROUVERTURE", user_re, 0)
+                    all_data[today_str] = today_data
+                    save_caisse(all_data)
+                    st.success(f"Caisse réouverte par {user_re} - Tu peux corriger et re-clôturer")
+                    st.rerun()
     with tabs[2]:
         st.subheader("Cloture")
         with st.form("cloture_form"):
