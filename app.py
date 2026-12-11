@@ -2525,13 +2525,13 @@ elif menu == "Comptabilite Centrale":
             st.caption(f"Total écarts : {int(sum(_ec.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
 
     
-    with tabs[4]:
-            st.subheader("Cloture")
+    with tabs[3]:
+            st.subheader("Clôture")
             # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
             if today_data.get("cloture"):
-                st.warning(f"Caisse deja cloturee par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
-                st.caption("Erreur de comptage ? Reouvre, corrige, puis re-cloture.")
-                user_re = st.text_input("Qui reouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
+                st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
+                st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
+                user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
                 code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
                 if st.button("Rouvrir la Caisse", use_container_width=True, key="btn_reouvrir_clot2"):
                     if not user_re.strip():
@@ -2583,7 +2583,7 @@ elif menu == "Comptabilite Centrale":
                             st.balloons()
                             st.rerun()
 
-    with tabs[5]:
+    with tabs[4]:
         if True:
             dates = sorted(all_data.keys(), reverse=True)
             sel_date = st.selectbox("Date", dates, index=0) if dates else today_str
