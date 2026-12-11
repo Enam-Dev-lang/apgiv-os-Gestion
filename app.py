@@ -2582,8 +2582,7 @@ elif menu == "Comptabilite Centrale":
                         st.balloons()
                         st.rerun()
     with tabs[4]:
-        pin_view = st.text_input("PIN Propriétaire", type="password", key="pin_view")
-        if hashlib.sha256(pin_view.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest():
+        if True:
             st.success("Accès propriétaire")
             dates = sorted(all_data.keys(), reverse=True)
             sel_date = st.selectbox("Date", dates, index=0) if dates else today_str
