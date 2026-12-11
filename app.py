@@ -2549,37 +2549,62 @@ elif menu == "Comptabilite Centrale":
                     st.rerun()
     with tabs[2]:
         st.subheader("Cloture")
-        with st.form("cloture_form"):
-            user_clot = st.text_input("Qui clôture ? *", placeholder="Diane")
-            code_vendeur = st.text_input("Code agent *", placeholder="APG-001")
-            c1, c2 = st.columns(2)
-            reel_espece = c1.number_input("Réel Espèces", 0, step=500)
-            reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
-            reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
-            reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
-            if st.form_submit_button("Clôturer", use_container_width=True):
-                if not user_clot.strip():
+        # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
+        if today_data.get("cloture"):
+            st.warning(f"Caisse deja cloturee par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
+            st.caption("Erreur de comptage ? Reouvre, corrige, puis re-cloture.")
+            user_re = st.text_input("Qui reouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
+            code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
+            if st.button("Rouvrir la Caisse", use_container_width=True, key="btn_reouvrir_clot2"):
+                if not user_re.strip():
                     st.error("Nom obligatoire")
-                elif not code_vendeur.strip():
+                elif not code_re.strip():
                     st.error("Code agent obligatoire")
                 else:
-                    comptage = {"Espèces": reel_espece, "Flooz": reel_flooz, "TMoney": reel_tmoney, "Mixx": reel_mixx}
-                    ecarts = {m: comptage[m] - soldes_theoriques[m] for m in METHODS_CAISSE}
-                    today_data["comptage_reel"] = comptage
-                    today_data["ecarts"] = ecarts
-                    today_data["cloture"] = True
-                    today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
-                    today_data["cloture_par"] = user_clot
-                    add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()))
+                    today_data["cloture"] = False
+                    today_data["heure_cloture"] = ""
+                    today_data["cloture_par"] = ""
+                    today_data["comptage_reel"] = {}
+                    today_data["ecarts"] = {}
+                    add_log_caisse(today_data, "ROUVERTURE", user_re, 0)
                     all_data[today_str] = today_data
                     save_caisse(all_data)
-                    if any(v != 0 for v in ecarts.values()):
-                        st.error(f"ÉCARTS: {ecarts}")
-                    else:
-                        st.success("Caisse équilibrée")
-                    st.success(f"Caisse clôturée par {user_clot}")
-                    st.balloons()
+                    st.success(f"Caisse reouverte par {user_re} - Tu peux corriger et re-cloturer")
                     st.rerun()
+        # --- SINON : ON MONTRE QUE CLOTURER ---
+        else:
+            with st.form("cloture_form"):
+                user_clot = st.text_input("Qui clôture ? *", placeholder="Diane")
+                code_vendeur = st.text_input("Code agent *", placeholder="APG-001")
+                c1, c2 = st.columns(2)
+                reel_espece = c1.number_input("Réel Espèces", 0, step=500)
+                reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
+                reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
+                reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
+                if st.form_submit_button("Clôturer", use_container_width=True):
+                    if not user_clot.strip():
+                        st.error("Nom obligatoire")
+                    elif not code_vendeur.strip():
+                        st.error("Code agent obligatoire")
+                    else:
+                        comptage = {"Espèces": reel_espece, "Flooz": reel_flooz, "TMoney": reel_tmoney, "Mixx": reel_mixx}
+                        ecarts = {m: comptage[m] - soldes_theoriques[m] for m in METHODS_CAISSE}
+                        today_data["comptage_reel"] = comptage
+                        today_data["ecarts"] = ecarts
+                        today_data["cloture"] = True
+                        today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
+                        today_data["cloture_par"] = user_clot
+                        add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()))
+                        all_data[today_str] = today_data
+                        save_caisse(all_data)
+                        if any(v != 0 for v in ecarts.values()):
+                            st.error(f"ÉCARTS: {ecarts}")
+                        else:
+                            st.success("Caisse équilibrée")
+                        st.success(f"Caisse clôturée par {user_clot}")
+                        st.balloons()
+                        st.rerun()
+
 
     with tabs[4]:
         if True:
