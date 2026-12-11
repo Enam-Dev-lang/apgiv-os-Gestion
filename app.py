@@ -2588,34 +2588,35 @@ elif menu == "Comptabilite Centrale":
             k1.metric("Ventes", f"{sum(d['ventes_auto'].values()) + sum([v['montant'] for v in d['ventes_manuelles']]):,} F")
             k2.metric("Dépenses", f"{sum([x['montant'] for x in d['depenses']]):,} F")
             k3.metric("Opérations", len(d.get('logs', [])))
-
-            st.subheader("📄 Export PDF Dépenses - Liste Continue")
-            _choix_dep = st.selectbox("Période Dépenses", ["Journalière - Ce jour", "Mensuelle - Ce mois", "Annuelle - Cette année"], key="pdf_dep_periode_ops")
-            if st.button("📄 Télécharger PDF Dépenses", key="btn_pdf_dep_ops"):
-                import datetime as _dt
-                _today = _dt.date.today()
-                _liste_dep = []
-                for _dt_str in dates:
-                    try:
-                        _d = _dt.date.fromisoformat(str(_dt_str)[:10])
-                    except Exception:
-                        continue
-                    if "Journalière" in _choix_dep and _dt_str != sel_date:
-                        continue
-                    if "Mensuelle" in _choix_dep and (_d.year != _today.year or _d.month != _today.month):
-                        continue
-                    if "Annuelle" in _choix_dep and _d.year != _today.year:
-                        continue
-                    _dd = all_data.get(_dt_str, {})
-                    for _dep in _dd.get("depenses", []):
-                        _liste_dep.append({"Date": _dt_str, "Motif": _dep.get("motif", _dep.get("libelle", _dep.get("description", ""))), "Categorie": _dep.get("categorie", _dep.get("type", "-")), "Montant": _dep.get("montant", 0)})
-                _liste_dep = sorted(_liste_dep, key=lambda x: str(x.get("Date", "")))
-                if not _liste_dep:
-                    st.warning("Aucune dépense pour cette période.")
-                else:
-                    _pdf_dep = generer_pdf_depenses(_liste_dep, titre_periode="LISTE DES DEPENSES", periode_texte=_choix_dep)
-                    if _pdf_dep:
-                        st.download_button("⬇️ Télécharger le PDF", data=_pdf_dep, file_name=f"Depenses_APGIV_{_today}.pdf", mime="application/pdf", key="dl_pdf_dep_ops")
+            
+            st.subheader("📄 Dépenses - Liste Continue")
+            _choix_dep = st.selectbox("Période Dépenses", ["Journalière - Ce jour", "Mensuelle - Ce mois", "Annuelle - Cette année"], key="pdf_dep_periode_ops2")
+            import datetime as _dt
+            _today = _dt.date.today()
+            _liste_dep = []
+            for _dt_str in dates:
+                try:
+                    _d = _dt.date.fromisoformat(str(_dt_str)[:10])
+                except Exception:
+                    continue
+                if "Journalière" in _choix_dep and str(_dt_str)[:10] != str(sel_date)[:10]:
+                    continue
+                if "Mensuelle" in _choix_dep and (_d.year != _today.year or _d.month != _today.month):
+                    continue
+                if "Annuelle" in _choix_dep and _d.year != _today.year:
+                    continue
+                _dd = all_data.get(_dt_str, {})
+                for _dep in _dd.get("depenses", []):
+                    _liste_dep.append({"Date": str(_dt_str)[:10], "Motif": _dep.get("motif", _dep.get("libelle", _dep.get("description", ""))), "Categorie": _dep.get("categorie", _dep.get("type", "-")), "Montant": _dep.get("montant", 0)})
+            _liste_dep = sorted(_liste_dep, key=lambda x: str(x.get("Date", "")))
+            if not _liste_dep:
+                st.warning(f"Aucune dépense pour : {_choix_dep} - {len(_liste_dep)} ligne(s)")
+            else:
+                st.dataframe(_liste_dep, use_container_width=True)
+                st.success(f"Total : {sum(float(x.get('Montant', 0) or 0) for x in _liste_dep):,.0f} F CFA - {len(_liste_dep)} dépense(s)")
+                _pdf_dep = generer_pdf_depenses(_liste_dep, titre_periode="LISTE DES DEPENSES", periode_texte=_choix_dep)
+                if _pdf_dep:
+                    st.download_button("⬇️ Télécharger le PDF Dépenses", data=_pdf_dep, file_name=f"Depenses_APGIV_{_today}_{_choix_dep}.pdf", mime="application/pdf", key="dl_pdf_dep_ops2")
 
 
 
