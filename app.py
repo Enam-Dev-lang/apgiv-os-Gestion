@@ -967,6 +967,127 @@ def generer_facture_pdf(vente):
     pdf.output(tmp.name)
     return tmp.name
 
+def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", periode_texte=""):
+    if not HAS_FPDF:
+        st.error("Installe fpdf2 : pip install fpdf2")
+        return None
+    VERT = (6, 41, 20)
+    OR = (200, 160, 64)
+    OR_CLAIR = (245, 235, 210)
+    GRIS_CLAIR = (245, 245, 242)
+    GRIS_TEXTE = (80, 80, 80)
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+
+    # Contour double - comme facture vente
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.9)
+    pdf.rect(4, 4, 202, 289)
+    pdf.set_draw_color(*VERT)
+    pdf.set_line_width(0.4)
+    pdf.rect(6.5, 6.5, 197, 284)
+    pdf.set_xy(12, 11)
+
+    # Bandeau VERT - comme facture vente
+    pdf.set_fill_color(*VERT)
+    pdf.rect(12, 11, 186, 28, 'F')
+    if os.path.exists(LOGO_PATH):
+        pdf.image(LOGO_PATH, x=15, y=13, w=32)
+    pdf.set_xy(52, 14)
+    pdf.set_font("Arial", 'B', 20)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(52)
+    pdf.set_font("Arial", '', 9)
+    pdf.cell(120, 6, "Produits 100% Naturels - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(52)
+    pdf.set_font("Arial", '', 9)
+    pdf.cell(120, 6, "WhatsApp: (+228) 90 02 02 32", new_x="LMARGIN", new_y="NEXT", align='L')
+
+    # Titre - Dépenses
+    pdf.set_x(12)
+    pdf.set_font("Arial", 'B', 16)
+    pdf.set_text_color(*VERT)
+    pdf.cell(120, 10, titre_periode, new_x="END", new_y="LAST", align='L')
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_text_color(*OR)
+    pdf.cell(66, 10, periode_texte, new_x="LMARGIN", new_y="NEXT", align='R')
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.4)
+    pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
+    pdf.ln(4)
+
+    # Tableau - Date / Motif / Categorie / Montant
+    pdf.set_font("Arial", 'B', 10)
+    pdf.set_fill_color(*VERT)
+    pdf.set_text_color(255, 255, 255)
+    pdf.set_draw_color(*VERT)
+    pdf.set_x(12)
+    pdf.cell(28, 10, " Date", 1, 0, 'L', True)
+    pdf.cell(78, 10, "Motif", 1, 0, 'L', True)
+    pdf.cell(40, 10, "Categorie", 1, 0, 'C', True)
+    pdf.cell(40, 10, "Montant", 1, 0, 'C', True)
+    pdf.ln()
+    pdf.set_font("Arial", '', 10)
+    pdf.set_text_color(0, 0, 0)
+    _total_dep = 0
+    for i, d in enumerate(liste_depenses):
+        if i % 2 == 0:
+            pdf.set_fill_color(255, 255, 255)
+        else:
+            pdf.set_fill_color(*OR_CLAIR)
+        _mont = float(d.get("Montant", d.get("montant", d.get("Montant FCFA", 0))) or 0)
+        _total_dep += _mont
+        _date = str(d.get("Date", d.get("date", "")))[:10]
+        _motif = str(d.get("Motif", d.get("motif", d.get("Libelle", d.get("Description", "")))))
+        _cat = str(d.get("Categorie", d.get("categorie", d.get("Type", "-"))))
+        pdf.set_x(12)
+        pdf.cell(28, 9, f" {_date}", 1, 0, 'L', True)
+        pdf.cell(78, 9, f" {_motif[:38]}", 1, 0, 'L', True)
+        pdf.cell(40, 9, _cat[:18], 1, 0, 'C', True)
+        pdf.cell(40, 9, f"{int(_mont)} F CFA", 1, 0, 'C', True)
+        pdf.ln()
+    pdf.ln(4)
+
+    # Bloc TOTAL VERT
+    y_tot = pdf.get_y() + 1
+    pdf.set_fill_color(*VERT)
+    pdf.rect(112, y_tot, 86, 12, 'F')
+    pdf.set_xy(112, y_tot+1)
+    pdf.set_font("Arial", 'B', 12)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(86, 10, f"TOTAL DEPENSES : {int(_total_dep)} F CFA", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(112)
+    pdf.set_font("Arial", '', 10)
+    pdf.set_text_color(0, 0, 0)
+    pdf.cell(86, 7, f"Nombre d'operations : {len(liste_depenses)}", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_y(y_tot + 22)
+
+    # Pied de page - comme facture vente
+    pdf.ln(8)
+    pdf.set_draw_color(*OR)
+    pdf.set_line_width(0.4)
+    pdf.line(60, pdf.get_y(), 150, pdf.get_y())
+    pdf.ln(4)
+    pdf.set_font("Arial", 'I', 8.5)
+    pdf.set_text_color(100, 100, 100)
+    pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_font("Arial", '', 7.5)
+    pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Comptabilite Centrale - Operations", new_x="LMARGIN", new_y="NEXT", align='C')
+
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
+    tmp.close()
+    pdf.output(tmp.name)
+    with open(tmp.name, "rb") as _f:
+        _data = _f.read()
+    try:
+        os.remove(tmp.name)
+    except Exception:
+        pass
+    return _data
+
 def nettoyer_numero_tel(tel):
     tel = ''.join(filter(str.isdigit, str(tel)))
     if tel.startswith('0'):
@@ -2471,6 +2592,37 @@ elif menu == "Comptabilite Centrale":
             k1.metric("Ventes", f"{sum(d['ventes_auto'].values()) + sum([v['montant'] for v in d['ventes_manuelles']]):,} F")
             k2.metric("Dépenses", f"{sum([x['montant'] for x in d['depenses']]):,} F")
             k3.metric("Opérations", len(d.get('logs', [])))
+
+            st.subheader("📄 Export PDF Dépenses - Liste Continue")
+            _choix_dep = st.selectbox("Période Dépenses", ["Journalière - Ce jour", "Mensuelle - Ce mois", "Annuelle - Cette année"], key="pdf_dep_periode_ops")
+            if st.button("📄 Télécharger PDF Dépenses", key="btn_pdf_dep_ops"):
+                import datetime as _dt
+                _today = _dt.date.today()
+                _liste_dep = []
+                for _dt_str in dates:
+                    try:
+                        _d = _dt.date.fromisoformat(str(_dt_str)[:10])
+                    except Exception:
+                        continue
+                    if "Journalière" in _choix_dep and _dt_str != sel_date:
+                        continue
+                    if "Mensuelle" in _choix_dep and (_d.year != _today.year or _d.month != _today.month):
+                        continue
+                    if "Annuelle" in _choix_dep and _d.year != _today.year:
+                        continue
+                    _dd = all_data.get(_dt_str, {})
+                    for _dep in _dd.get("depenses", []):
+                        _liste_dep.append({"Date": _dt_str, "Motif": _dep.get("motif", _dep.get("libelle", _dep.get("description", ""))), "Categorie": _dep.get("categorie", _dep.get("type", "-")), "Montant": _dep.get("montant", 0)})
+                _liste_dep = sorted(_liste_dep, key=lambda x: str(x.get("Date", "")))
+                if not _liste_dep:
+                    st.warning("Aucune dépense pour cette période.")
+                else:
+                    _pdf_dep = generer_pdf_depenses(_liste_dep, titre_periode="LISTE DES DEPENSES", periode_texte=_choix_dep)
+                    if _pdf_dep:
+                        st.download_button("⬇️ Télécharger le PDF", data=_pdf_dep, file_name=f"Depenses_APGIV_{_today}.pdf", mime="application/pdf", key="dl_pdf_dep_ops")
+
+
+
             if d.get('logs'):
                 st.dataframe(pd.DataFrame(d['logs']), use_container_width=True)
             hist = []
