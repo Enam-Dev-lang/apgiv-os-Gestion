@@ -39,8 +39,6 @@ FOND = "#F7F8F5"
 SUPABASE_URL = st.secrets["supabase"]["url"]
 SUPABASE_KEY = st.secrets["supabase"]["key"]
 
-st.code(f"DEBUG URL: \n{SUPABASE_URL}\nDEBUG KEY debut: \n{SUPABASE_KEY[:30]}\nLongueur KEY: {len(SUPABASE_KEY)}")
-
 from fpdf import FPDF
 import urllib.parse
 
