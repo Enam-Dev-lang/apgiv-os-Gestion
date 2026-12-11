@@ -992,10 +992,10 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
 
     # Bandeau VERT - comme facture vente
     pdf.set_fill_color(*VERT)
-    pdf.rect(12, 11, 186, 28, 'F')
+    pdf.rect(12, 11, 186, 22, 'F')
     if os.path.exists(LOGO_PATH):
-        pdf.image(LOGO_PATH, x=15, y=13, w=32)
-    pdf.set_xy(52, 14)
+        pdf.image(LOGO_PATH, x=15, y=12, w=28)
+    pdf.set_xy(52, 13)
     pdf.set_font("Arial", 'B', 20)
     pdf.set_text_color(255, 255, 255)
     pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align='L')
@@ -1007,6 +1007,7 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.cell(120, 6, "WhatsApp: (+228) 90 02 02 32", new_x="LMARGIN", new_y="NEXT", align='L')
 
     # Titre - Dépenses
+    pdf.set_y(38)
     pdf.set_x(12)
     pdf.set_font("Arial", 'B', 16)
     pdf.set_text_color(*VERT)
