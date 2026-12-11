@@ -2637,35 +2637,27 @@ elif menu == "Comptabilite Centrale":
                 st.error("PIN incorrect")
             st.info("PIN PDG actuel — même que Compta Privée")
     with tabs[5]:
-        st.markdown("**📄 Rapports PDF pour le PDG — Journalier / Mensuel / Annuel — Prêt à envoyer sur WhatsApp**")
-        nom_agent_urg_rapport = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_rapport", placeholder="Ex: Diane")
-        pin_rapport = st.text_input("PIN Propriétaire pour voir les rapports", type="password", key="pin_rapport")
-        est_urgence_rapport = (pin_rapport == st.session_state.get("CODE_URGENCE_PDG", "") and pin_rapport != "" and nom_agent_urg_rapport.strip() != "")
-        if not est_urgence_rapport and hashlib.sha256(pin_rapport.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
-            st.error("PIN incorrect")
-            st.info("Entre le PIN PDG pour débloquer les rapports PDF.")
-        else:
-            st.success("Accès rapports débloqué")
+        if True:
             rc1, rc2, rc3 = st.columns(3)
             with rc1:
                 type_rapport = st.selectbox("Type de rapport *", ["Journalier", "Mensuel", "Annuel"], key="type_rapport")
             with rc2:
                 ref_date_rapport = st.date_input("Date de référence *", value=date.today(), key="ref_date_rapport")
             with rc3:
-                auteur_rapport = st.text_input("Préparé par *", value=st.session_state.get("user", ""), key="auteur_rapport")
+                nom_agent_rapport = st.text_input("Nom de l'agent *", placeholder="Ex: Diane", key="nom_agent_rapport")
+                code_agent_rapport = st.text_input("Code agent *", placeholder="Ex: APG-001", key="code_agent_rapport")
+                auteur_rapport = f"{nom_agent_rapport} - {code_agent_rapport}"
             tel_PDG_input = st.text_input("Numéro WhatsApp du PDG *", value=st.session_state.get("tel_PDG", ""), placeholder="90 12 34 56", key="tel_PDG_input")
             if tel_PDG_input:
                 st.session_state.tel_PDG = tel_PDG_input
             stats_rapport = calculer_stats_periode(all_data, type_rapport, ref_date_rapport)
-            k1, k2, k3, k4 = st.columns(4)
+            k1, k2, k3, = st.columns(3)
             with k1:
                 st.metric("Ventes totales", f"{stats_rapport['total_ventes']:,} F")
             with k2:
                 st.metric("Dépenses", f"{stats_rapport['total_depenses']:,} F")
             with k3:
                 st.metric("Solde théorique", f"{stats_rapport['solde_theorique']:,} F")
-            with k4:
-                st.metric("Bénéfice estimé 42%", f"{stats_rapport['benefice_estime']:,} F")
             st.caption(f"Période : {stats_rapport['libelle']} | Jours avec activité : {stats_rapport['nb_jours']} | Jours clôturés : {stats_rapport['nb_clotures']} | Opérations : {len(stats_rapport['ops'])}")
             if stats_rapport['lignes_jours']:
                 st.dataframe(pd.DataFrame(stats_rapport['lignes_jours']), use_container_width=True, hide_index=True)
