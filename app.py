@@ -2282,7 +2282,9 @@ elif menu == "Comptabilite Centrale":
             else:
                 st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
 
-            numero_facture = st.text_input("N Facture *", value=f"APGIV-{datetime.now().strftime('%Y%m%d%H%M%S')}", key="num_facture_credit")
+            if "numero_facture" not in st.session_state:
+                st.session_state["numero_facture"] = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+            numero_facture = st.text_input("N Facture * (auto)", value=st.session_state["numero_facture"], disabled=True)
             date_vente = st.date_input("Date de vente", key="date_vente_credit")
 
             st.divider()
@@ -2324,6 +2326,9 @@ elif menu == "Comptabilite Centrale":
                 restant = total - avance
                 st.markdown(f"**AVANCE: {avance} FCFA | RESTANT: {restant} FCFA**")
                 if st.button("Valider Vente + Facture PDF", type="primary", key="valider_vente"):
+                    numero_facture = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+                    st.session_state["numero_facture"] = numero_facture
+
                     if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
                         st.error("Nom, Telephone et Vendeur obligatoires")
                     else:
