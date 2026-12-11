@@ -2495,18 +2495,82 @@ elif menu == "Comptabilite Centrale":
                     st.link_button("Envoyer Rappel sur WhatsApp", wa_r)
 
     with tabs[2]:
-        with st.form("transfert"):
-            user_t = st.text_input("Qui transfère ?")
-            de = st.selectbox("De", METHODS_CAISSE)
-            vers = st.selectbox("Vers", [m for m in METHODS_CAISSE if m != de])
-            mont_t = st.number_input("Montant", 1000, step=1000)
-            if st.form_submit_button("Transférer"):
-                today_data["transferts"].append({"heure": datetime.now().strftime("%H:%M:%S"), "user": user_t, "de": de, "vers": vers, "montant": mont_t})
-                add_log_caisse(today_data, "TRANSFERT", user_t, mont_t, f"{de}->{vers}", "")
-                all_data[today_str] = today_data
-                save_caisse(all_data)
-                st.success(f"{mont_t}F {de}->{vers}")
-                st.rerun()
+            st.subheader("🔁 Transfert")
+            st.caption("Interne = entre mes caisses, TOTAL ne change pas. Externe = l'argent sort, TOTAL diminue.")
+
+            type_transfert = st.radio(
+                "Type de transfert :",
+                ["Interne - Entre mes caisses", "Externe - L'argent sort"],
+                horizontal=True,
+                key="type_transfert"
+            )
+            is_externe = type_transfert.startswith("Externe")
+
+            with st.form("transfert"):
+                c1, c2 = st.columns(2)
+                with c1:
+                    user_t = st.text_input("Nom de l'agent qui transfère *", placeholder="Ex: Diane")
+                    code_t = st.text_input("Code agent *", placeholder="Ex: APG-001")
+                with c2:
+                    numero_t = st.text_input("Numéro qui fait le transfert *", placeholder="Ex: 90 00 00 00")
+                    mont_t = st.number_input("Montant *", min_value=100, step=100)
+
+                c3, c4 = st.columns(2)
+                with c3:
+                    de = st.selectbox("De (caisse qui donne) *", METHODS_CAISSE)
+                with c4:
+                    if not is_externe:
+                        vers = st.selectbox("Vers (caisse qui reçoit) *", [m for m in METHODS_CAISSE if m != de])
+                        beneficiaire_t = ""
+                        motif_t = "Transfert interne"
+                    else:
+                        vers = st.selectbox("Vers *", ["Société", "Hors société"])
+                        beneficiaire_t = st.text_input("Nom du bénéficiaire *", placeholder="Ex: Société APGIV / Fournisseur")
+                        motif_t = st.selectbox("Motif *", ["Paiement", "Solder crédit", "Autre"])
+
+                if st.form_submit_button("✅ Transférer"):
+                    if not user_t or not code_t or not numero_t or (is_externe and not beneficiaire_t):
+                        st.error("Remplis Nom, Code, Numéro et Bénéficiaire.")
+                    elif not is_externe and de == vers:
+                        st.error("De et Vers doivent être différents.")
+                    else:
+                        now = datetime.now()
+                        today_data["transferts"].append({
+                            "date": now.strftime("%d/%m/%Y"),
+                            "heure": now.strftime("%H:%M:%S"),
+                            "type": "Interne" if not is_externe else "Externe",
+                            "qui": user_t,
+                            "code": code_t,
+                            "numero": numero_t,
+                            "de": de,
+                            "vers": vers,
+                            "beneficiaire": beneficiaire_t,
+                            "motif": motif_t,
+                            "montant": mont_t,
+                        })
+                        add_log_caisse(today_data, "TRANSFERT", user_t, mont_t, f"{de}->{vers} ({motif_t})", "")
+                        all_data[today_str] = today_data
+                        save_caisse(all_data)
+                        st.success(f"{mont_t:,}F {de} -> {vers} ({motif_t})")
+                        st.rerun()
+
+            st.divider()
+            st.subheader("📋 Transferts effectués aujourd'hui")
+            if today_data.get("transferts"):
+                import pandas as pd
+                df_t = pd.DataFrame(today_data["transferts"])
+                # Compat anciens transferts sans nouveaux champs
+                for col in ["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]:
+                    if col not in df_t.columns:
+                        df_t[col] = ""
+                df_t = df_t[["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]]
+                df_t.columns = ["Date","Heure","Type","Qui","Code","Numéro","De","Vers","Bénéficiaire","Motif","Montant"]
+                st.dataframe(df_t, use_container_width=True, hide_index=True)
+                st.caption(f"Total transféré aujourd'hui : {sum([t.get('montant',0) for t in today_data['transferts']]):,} F")
+            else:
+                st.info("Aucun transfert aujourd'hui.")
+
+
     with tabs[3]:
         if today_data["cloture"]:
             st.success(f"Clôturé à {today_data['heure_cloture']} par {today_data['cloture_par']}")
