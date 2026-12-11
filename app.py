@@ -273,7 +273,21 @@ def page_historique_ventes():
             sauvegarder_journal(journal)
             st.rerun()
 
-    ventes = st.session_state.get("ventes", [])
+    ventes = []
+    try:
+        _rows = supa_get("ventes") or []
+        _items_rows = supa_get("ventes_items") or []
+        _items_by_vente = {}
+        for _it in _items_rows:
+            _items_by_vente.setdefault(_it.get("vente_id"), []).append(_it)
+        for _v in _rows:
+            _vid = _v.get("id")
+            _lignes = []
+            for _it in _items_by_vente.get(_vid, []):
+                _lignes.append({"Produit": _it.get("produit_nom", ""), "produit_nom": _it.get("produit_nom", ""), "Prix": _it.get("prix_unitaire_fcfa", 0), "prix_unitaire_fcfa": _it.get("prix_unitaire_fcfa", 0), "Qte": _it.get("quantite", 1), "quantite": _it.get("quantite", 1), "Total": _it.get("sous_total", 0), "sous_total": _it.get("sous_total", 0)})
+            ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Lignes": _lignes, "id": _vid})
+    except Exception as e:
+        ventes = st.session_state.get("ventes", [])
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
