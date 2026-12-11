@@ -2544,35 +2544,10 @@ elif menu == "Comptabilite Centrale":
                         st.rerun()
         else:
             st.error("PIN incorrect")
-    with st.form("cloture_form"):
-        user_clot = st.selectbox("Qui clôture ? *", ["", "Kossi", "Louis", "Agent Commercial", "Boutique"], key="qui_clot_agent")
-        c1, c2 = st.columns(2)
-        reel_espece = c1.number_input("Réel Espèces", 0, step=500)
-        reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
-        reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
-        reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
-        if st.form_submit_button("Clôturer", use_container_width=True):
-            if not user_clot:
-                st.error("Nom obligatoire - Choisis qui clôture")
-            else:
-                comptage = {"Espèces": reel_espece, "Flooz": reel_flooz, "TMoney": reel_tmoney, "Mixx": reel_mixx}
-                ecarts = {m: comptage[m] - soldes_theoriques[m] for m in METHODS_CAISSE}
-                today_data["comptage_reel"] = comptage
-                today_data["ecarts"] = ecarts
-                today_data["cloture"] = True
-                today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
-                today_data["cloture_par"] = user_clot
-                add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()))
-                all_data[today_str] = today_data
-                if "save_all_data" in globals():
-                    globals()["save_all_data"](all_data)
-                if any(v != 0 for v in ecarts.values()):
-                    st.error(f"ÉCARTS: {ecarts}")
-                else:
-                    st.success("Caisse équilibrée")
-                st.success(f"Caisse clôturée par {user_clot}")
-                st.balloons()
-                st.rerun()
+    _agents_list = st.session_state.get("agents", []) if "agents" in st.session_state else all_data.get("agents", [])
+    _noms_agents = [a.get("Nom", "") for a in _agents_list if isinstance(a, dict) and a.get("Nom")]
+    user_clot = st.selectbox("Qui clôture ? *", [""] + _noms_agents, key="qui_clot_agent")
+    code_vendeur = st.text_input("Code vendeur *", type="password", key="code_vendeur_clot")
 
     with tabs[4]:
         if True:
