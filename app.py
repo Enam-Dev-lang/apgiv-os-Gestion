@@ -2297,12 +2297,9 @@ elif menu == "Comptabilite Centrale":
             methode = st.selectbox("Méthode", METHODS_CAISSE)
             motif = st.selectbox("Motif", ["Retrait proprio", "Achat stock", "Crédit", "Loyer", "Transport", "Autre"])
             note = st.text_area("Justification *")
-            pin = st.text_input("PIN si >50k", type="password") if montant >= SEUIL_ALERTE_CAISSE else ""
             if st.form_submit_button("Enregistrer Dépense", type="primary"):
                 if not user_dep or not note:
                     st.error("User + justification obligatoires")
-                elif montant >= SEUIL_ALERTE_CAISSE and hashlib.sha256(pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
-                    st.error("PIN incorrect")
                 else:
                     today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "user": user_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
                     add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note}")
