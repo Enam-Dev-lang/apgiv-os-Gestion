@@ -2488,11 +2488,16 @@ elif menu == "Comptabilite Centrale":
                 
             with tab_credit:
                 st.write("DEBUG - Nombre de jours :", len(all_data))
-                for _k, _v in list(all_data.items())[:2]:
-                    st.write("DEBUG - Jour", _k, "clés =", list(_v.keys()) if isinstance(_v, dict) else type(_v))
-                    if isinstance(_v, dict):
-                        for _kk, _vv in _v.items():
-                            st.write("DEBUG -", _kk, "->", str(_vv)[:300])
+                _tot_vm = 0
+                _ex_vm = None
+                for _k, _v in all_data.items():
+                    _l = _v.get("ventes_manuelles", []) or []
+                    _tot_vm += len(_l)
+                    if _l and _ex_vm is None:
+                        _ex_vm = _l[0]
+                        st.write("DEBUG - Jour avec vente manuelle :", _k)
+                st.write("DEBUG - Total ventes_manuelles sur 8 jours :", _tot_vm)
+                st.write("DEBUG - Exemple 1 vente manuelle :", _ex_vm)
                 for _dt_str, _dd in all_data.items():
                     for _v in _dd.get("ventes", []):
                         _rest = float(_v.get("restant", _v.get("Restant", 0)) or 0)
