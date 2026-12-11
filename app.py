@@ -296,6 +296,11 @@ def page_historique_ventes():
     recherche = st.text_input("🔍 Rechercher (client, téléphone, N° facture)")
     if recherche:
         ventes_filtrees = [v for v in ventes if recherche.lower() in str(v).lower()]
+    filtre_paiement = st.selectbox("Afficher :", ["Toutes les ventes", "✅ Ventes payées (Restant = 0)", "💳 Ventes à crédit (Restant > 0)"], key="filtre_paiement_historique")
+    if filtre_paiement == "✅ Ventes payées (Restant = 0)":
+        ventes_filtrees = [v for v in ventes_filtrees if int(v.get("Restant", v.get("restant", 0)) or 0) == 0]
+    elif filtre_paiement == "💳 Ventes à crédit (Restant > 0)":
+        ventes_filtrees = [v for v in ventes_filtrees if int(v.get("Restant", v.get("restant", 0)) or 0) > 0]
     else:
         ventes_filtrees = ventes
 
@@ -339,7 +344,7 @@ def page_historique_ventes():
                 pdf_path = generer_facture_pdf(vente)
                 if pdf_path:
                     with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code','')}.pdf", key=f"pdf_ann_{vrai_idx}")
+                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code','')}.pdf", key=f"pdf_{vente.get('id','')}_{vrai_idx}_{vente.get('Code', '')}")
                 continue
 
             col1, col2, col3 = st.columns(3)
