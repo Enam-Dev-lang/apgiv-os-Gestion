@@ -285,7 +285,7 @@ def page_historique_ventes():
             _lignes = []
             for _it in _items_by_vente.get(_vid, []):
                 _lignes.append({"Produit": _it.get("produit_nom", ""), "produit_nom": _it.get("produit_nom", ""), "Prix": _it.get("prix_unitaire_fcfa", 0), "prix_unitaire_fcfa": _it.get("prix_unitaire_fcfa", 0), "Qte": _it.get("quantite", 1), "quantite": _it.get("quantite", 1), "Total": _it.get("sous_total", 0), "sous_total": _it.get("sous_total", 0)})
-            ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Lignes": _lignes, "id": _vid})
+            ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "Code": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "Client": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Statut": _v.get("statut", "VALIDEE"), "Lignes": _lignes, "id": _vid})
     except Exception as e:
         ventes = st.session_state.get("ventes", [])
     st.write(f"DEBUG: {len(ventes)} ventes chargées depuis Supabase")
@@ -308,13 +308,12 @@ def page_historique_ventes():
         try:
             vrai_idx = st.session_state["ventes"].index(vente)
         except:
-            continue
-
-        est_annulee = vente.get("Statut") == "ANNULEE"
-        statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
-        titre = f"{statut_emoji} 🧾 {vente.get('Code','')} | {vente.get('Client','')} | {vente.get('Total','')} F CFA | {str(vente.get('Date',''))[:10]}"
-        if est_annulee:
-            titre += f" | Motif: {vente.get('Motif_annulation','')}"
+            for vrai_idx, vente in enumerate(reversed(ventes_filtrees)):
+                est_annulee = vente.get("Statut") == "ANNULEE"
+                statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
+                titre = f"{statut_emoji} 🧾 {vente.get('Code','')} | {vente.get('Client','')} | {vente.get('Total','')} F CFA | {str(vente.get('Date',''))[:10]}"
+                if est_annulee:
+                            titre += f" | Motif: {vente.get('Motif_annulation','')}"
 
         with st.expander(titre):
             st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
