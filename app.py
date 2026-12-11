@@ -288,7 +288,6 @@ def page_historique_ventes():
             ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "Code": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "Client": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Statut": _v.get("statut", "VALIDEE"), "Lignes": _lignes, "id": _vid})
     except Exception as e:
         ventes = st.session_state.get("ventes", [])
-    st.write(f"DEBUG: {len(ventes)} ventes chargées depuis Supabase")
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
@@ -309,22 +308,17 @@ def page_historique_ventes():
         return
 
     # Plus récente en haut
-    for vente in reversed(ventes_filtrees):
-        try:
-            vrai_idx = st.session_state["ventes"].index(vente)
-        except:
-            for vrai_idx, vente in enumerate(reversed(ventes_filtrees)):
-                est_annulee = vente.get("Statut") == "ANNULEE"
-                statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
-                titre = f"{statut_emoji} 🧾 {vente.get('Code','')} | {vente.get('Client','')} | {vente.get('Total','')} F CFA | {str(vente.get('Date',''))[:10]}"
-                if est_annulee:
-                            titre += f" | Motif: {vente.get('Motif_annulation','')}"
-
-        with st.expander(titre):
-            st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
-            st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','-')} | **Paiement :** {vente.get('Paiement','')}")
+    for vrai_idx, vente in enumerate(reversed(ventes_filtrees)):
+            est_annulee = vente.get("Statut") == "ANNULEE"
+            statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
+            titre = f"{statut_emoji} 📄 {vente.get('Code','')} | {vente.get('Client','')}"
             if est_annulee:
-                st.error(f"Vente annulée le {vente.get('Annulee_le','')} par {vente.get('Annulee_par','')} - Motif : {vente.get('Motif_annulation','')} - Total avant annulation : {vente.get('Total_avant_annulation','')} F")
+                titre += f" | Motif: {vente.get('Motif_annulation','')}"
+            with st.expander(titre):
+                st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
+                st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','')}")
+                if est_annulee:
+                    st.error(f"Vente annulée le {vente.get('Annulee_le','')} par {vente.get('Annulee_par','')} - Motif : {vente.get('Motif_annulation','')} - Total avant annulation : {vente.get('Total_avant_annulation','')} F")
 
             st.write("**Produits :**")
             lignes = vente.get("Lignes", [])
@@ -353,7 +347,7 @@ def page_historique_ventes():
                 pdf_path = generer_facture_pdf(vente)
                 if pdf_path:
                     with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_{vrai_idx}")
+                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_{vente.get('id', '')}_{vrai_idx}_{vente.get('Code'), ''}")
             with col2:
                 if st.button("✏️ Modifier", key=f"mod_{vrai_idx}"):
                     st.session_state[f"edit_{vrai_idx}"] = True
