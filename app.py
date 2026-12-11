@@ -2281,37 +2281,29 @@ elif menu == "Comptabilite Centrale":
                             else:
                                 st.error(f"ERREUR REELLE : {e}")
                                 st.code(str(e))
-            
-               # ========================================================
-        # TABLEAU CREDITS EN COURS - EN BAS DE LA VENTE MANUELLE
-        # ========================================================
-        st.divider()
+            st.divider()
         st.subheader("💳 Ventes à crédit en cours - à solder")
         st.caption("Tant que Restant > 0, la facture reste ici. Dès que Restant = 0, elle quitte ce tableau et rejoint les Payées dans Historique.")
         try:
             _rows_c = supa_get("ventes") or []
-            st.write(f"DEBUG - Nombre ventes lues : {len(_rows_c)}")
-            if _rows_c:
-                st.write(f"DEBUG - Exemple : {_rows_c[-1]}")
             _credits = []
             for _vc in _rows_c:
-                _total_c = float(_vc.get("total", _vc.get("montant_total", 0)) or 0)
-                _avance_c = float(_vc.get("avance", _vc.get("montant_avance", 0)) or 0)
-                _restant_c = _vc.get("restant", _vc.get("montant_restant", None))
+                _total_c = float(_vc.get("total_fcfa", _vc.get("total", _vc.get("montant_total", 0))) or 0)
+                _avance_c = float(_vc.get("avance_fcfa", _vc.get("avance", _vc.get("montant_avance", 0))) or 0)
+                _restant_c = _vc.get("restant_fcfa", _vc.get("restant", _vc.get("montant_restant", None)))
                 if _restant_c is None:
                     _restant_c = _total_c - _avance_c
                 _restant_c = float(_restant_c or 0)
                 _type_c = str(_vc.get("type_client", "")).lower()
-                _est_credit_c = (_restant_c > 0) or ("credit" in _type_c) or ("crédit" in _type_c) or (_total_c > 0 and _avance_c < _total_c)
-                if _est_credit_c and str(_vc.get("statut", "VALIDEE")).upper() != "ANNULEE":
-                    _credits.append({"Code": _vc.get("numero_facture", ""), "Client": _vc.get("nom_client", ""), "Téléphone": _vc.get("telephone", ""), "Date": _vc.get("date_vente", ""), "Total": int(_total_c), "Avance": int(_avance_c), "Restant à payer": int(_restant_c), "id": _vc.get("id")})
+                _statut_c = str(_vc.get("statut", "")).lower()
+                _est_credit_c = (_restant_c > 0) or ("credit" in _type_c) or ("crédit" in _type_c) or (_statut_c == "partiel") or (_statut_c == "credit") or (_statut_c == "crédit") or (_total_c > 0 and _avance_c < _total_c)
+                if _est_credit_c and _statut_c != "annulee" and _statut_c != "annulée":
+                    _credits.append({"Code": _vc.get("numero_facture", ""), "Client": _vc.get("nom_client", ""), "Téléphone": _vc.get("telephone_client", _vc.get("telephone", "")), "Date": _vc.get("date_vente", ""), "Total": int(_total_c), "Avance": int(_avance_c), "Restant à payer": int(_restant_c), "id": _vc.get("id")})
             if not _credits:
                 st.success("✅ Aucun crédit en cours. Toutes les factures sont soldées.")
-                
             else:
                 st.dataframe(_credits, use_container_width=True, hide_index=True)
                 st.write(f"**Total à récupérer : {sum(c['Restant à payer'] for c in _credits)} F CFA | {len(_credits)} crédit(s) en cours**")
-                # Bouton SOLDER rapide pour chaque crédit
                 for _cr in _credits:
                     c1, c2, c3 = st.columns([3, 1, 1])
                     with c1:
@@ -2326,7 +2318,8 @@ elif menu == "Comptabilite Centrale":
                                 _nouveau_restant = 0
                                 _nouvelle_avance = _cr['Total']
                             try:
-                                supa_update("ventes", _cr['id'], {"avance": _nouvelle_avance, "montant_avance": _nouvelle_avance, "restant": _nouveau_restant, "montant_restant": _nouveau_restant})
+                                _nouveau_statut = "Payee" if _nouveau_restant == 0 else "Partiel"
+                                supa_update("ventes", _cr['id'], {"avance_fcfa": _nouvelle_avance, "restant_fcfa": _nouveau_restant, "statut": _nouveau_statut})
                             except Exception:
                                 pass
                             if _nouveau_restant == 0:
