@@ -2544,36 +2544,36 @@ elif menu == "Comptabilite Centrale":
                         st.rerun()
         else:
             st.error("PIN incorrect")
-            with st.form("cloture_form"):
-                user_clot = st.text_input("Qui clôture ? *")
-                c1, c2 = st.columns(2)
-                reel_espece = c1.number_input("Réel Espèces", 0, step=500)
-                reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
-                reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
-                reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
-                pin_clot = st.text_input("PIN Propriétaire", type="password")
-                if st.form_submit_button("Clôturer", use_container_width=True):
-                    if hashlib.sha256(pin_clot.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
-                        st.error("PIN incorrect")
-                    elif not user_clot:
-                        st.error("Nom obligatoire")
-                    else:
-                        comptage = {"Espèces": reel_espece, "Flooz": reel_flooz, "TMoney": reel_tmoney, "Mixx": reel_mixx}
-                        ecarts = {m: comptage[m] - soldes_theoriques[m] for m in METHODS_CAISSE}
-                        today_data["comptage_reel"] = comptage
-                        today_data["ecarts"] = ecarts
-                        today_data["cloture"] = True
-                        today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
-                        today_data["cloture_par"] = user_clot
-                        add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()), "TOUS", f"Ecarts:{ecarts}")
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        if any(v != 0 for v in ecarts.values()):
-                            st.error(f"ÉCARTS: {ecarts}")
-                        else:
-                            st.success("Caisse équilibrée")
-                        st.balloons()
-                        st.rerun()
+    with st.form("cloture_form"):
+        user_clot = st.selectbox("Qui clôture ? *", ["", "Kossi", "Louis", "Agent Commercial", "Boutique"], key="qui_clot_agent")
+        c1, c2 = st.columns(2)
+        reel_espece = c1.number_input("Réel Espèces", 0, step=500)
+        reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
+        reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
+        reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
+        if st.form_submit_button("Clôturer", use_container_width=True):
+            if not user_clot:
+                st.error("Nom obligatoire - Choisis qui clôture")
+            else:
+                comptage = {"Espèces": reel_espece, "Flooz": reel_flooz, "TMoney": reel_tmoney, "Mixx": reel_mixx}
+                ecarts = {m: comptage[m] - soldes_theoriques[m] for m in METHODS_CAISSE}
+                today_data["comptage_reel"] = comptage
+                today_data["ecarts"] = ecarts
+                today_data["cloture"] = True
+                today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
+                today_data["cloture_par"] = user_clot
+                add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()))
+                all_data[today_str] = today_data
+                if "save_all_data" in globals():
+                    globals()["save_all_data"](all_data)
+                if any(v != 0 for v in ecarts.values()):
+                    st.error(f"ÉCARTS: {ecarts}")
+                else:
+                    st.success("Caisse équilibrée")
+                st.success(f"Caisse clôturée par {user_clot}")
+                st.balloons()
+                st.rerun()
+
     with tabs[4]:
         if True:
             st.success("Accès propriétaire")
