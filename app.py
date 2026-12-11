@@ -39,6 +39,8 @@ FOND = "#F7F8F5"
 SUPABASE_URL = st.secrets["supabase"]["url"]
 SUPABASE_KEY = st.secrets["supabase"]["key"]
 
+st.sidebar.code(f"DEBUG URL: {SUPABASE_URL} | DEBUG KEY debut: {SUPABASE_KEY[:20]}... {len(SUPABASE_KEY)}")
+
 from fpdf import FPDF
 import urllib.parse
 
@@ -121,7 +123,7 @@ def supa_delete_all(table):
 
 def supa_delete_where_nom_not(table, nom_garde):
     nom_enc = urllib.parse.quote(str(nom_garde), safe="")
-    r = requests.delete(f"{SUPABASE_URL}/{table}?nom=neq.{nom_enc}&apikey={SUPABASE_KEY}", headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+    r = requests.delete(f"{SUPABASE_URL}/{table}?nom=neq.{nom_enc}&apikey={SUPABASE_KEY}", headers=_supa_headers())
     r.raise_for_status()
     return True
 
@@ -174,7 +176,7 @@ def charger_agents_supabase():
 
 def supa_delete(table, id_col, id_val):
     id_val_enc = urllib.parse.quote(str(id_val), safe='')
-    r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", timeout=15)
+    r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return True
 import json
