@@ -45,168 +45,70 @@ import urllib.parse
 WHATSAPP_APGIV = "22890020232"
 TEL_SERVICE_CLIENT = "90 98 11 91 / 99 12 88 18"
 
-def generer_facture_pdf_apgiv(vente, items=None):
-    if not HAS_FPDF:
-        st.error("Installe fpdf2 : pip install fpdf2")
-        return None
 
-    VERT = (6, 41, 20) # #062914
-    OR = (200, 160, 64) # #C8A040
-    OR_CLAIR = (245, 235, 210)
-    GRIS_CLAIR = (245, 245, 242)
-    GRIS_TEXTE = (80, 80, 80)
-
-    _total = float(vente.get("Total", vente.get("total_fcfa", vente.get("total", 0))) or 0)
-    _avance = float(vente.get("Avance", vente.get("avance_fcfa", vente.get("avance", 0))) or 0)
-    _restant = vente.get("Restant", vente.get("restant_fcfa", vente.get("restant", None)))
-    if _restant is None:
-        _restant = _total - _avance
-    _restant = float(_restant or 0)
-    _livraison = float(vente.get("Livraison", 0) or 0)
-
+def generer_facture_pdf_apgiv(vente, items):
     pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
-
-    # ===== CONTOUR DOUBLE ESTHETIQUE - comme vente payée =====
-    pdf.set_draw_color(*OR)
-    pdf.set_line_width(0.9)
-    pdf.rect(4, 4, 202, 289)
-    pdf.set_draw_color(*VERT)
-    pdf.set_line_width(0.4)
-    pdf.rect(6.5, 6.5, 197, 284)
-    pdf.set_xy(12, 11)
-
-    # ===== BANDEAU HAUT VERT FONCE - comme vente payée =====
-    pdf.set_fill_color(*VERT)
-    pdf.rect(12, 11, 186, 28, 'F')
-    if os.path.exists(LOGO_PATH):
-        pdf.image(LOGO_PATH, x=15, y=13, w=32)
-    pdf.set_xy(52, 14)
-    pdf.set_font("Arial", 'B', 20)
-    pdf.set_text_color(255, 255, 255)
-    pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_x(52)
-    pdf.set_font("Arial", '', 9)
-    pdf.cell(120, 6, "Produits 100% Naturels - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_x(52)
-    pdf.set_font("Arial", '', 9)
-    pdf.cell(120, 6, "WhatsApp: (+228) 90 02 02 32", new_x="LMARGIN", new_y="NEXT", align='L')
-
-    # ===== TITRE FACTURE - seule différence =====
-    pdf.set_x(12)
-    pdf.set_font("Arial", 'B', 17)
-    pdf.set_text_color(*VERT)
-    pdf.cell(95, 10, "FACTURE A CREDIT", new_x="END", new_y="LAST", align='L')
-    pdf.set_font("Arial", 'B', 10)
-    pdf.set_text_color(*OR)
-    pdf.cell(91, 10, f"N° {vente.get('Code', '')} / {str(vente.get('Date', ''))[:10]}", new_x="LMARGIN", new_y="NEXT", align='R')
-    pdf.set_draw_color(*OR)
-    pdf.set_line_width(0.4)
-    pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
-    pdf.ln(4)
-
-    # ===== BLOC CLIENT / VENDEUR - comme vente payée =====
-    y_start = pdf.get_y()
-    pdf.set_fill_color(*GRIS_CLAIR)
-    pdf.rect(12, y_start, 186, 22, 'F')
-    pdf.set_xy(15, y_start+2)
-    pdf.set_font("Arial", 'B', 10)
-    pdf.set_text_color(0, 0, 0)
-    pdf.cell(90, 6, f"Client : {vente.get('Client', '')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Arial", '', 9.5)
-    pdf.cell(90, 6, f"Tel : {vente.get('Telephone', '')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Arial", '', 9.5)
-    pdf.set_text_color(*GRIS_TEXTE)
-    pdf.set_xy(115, y_start+2)
-    pdf.cell(80, 6, f"Date : {vente.get('Date', '')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_x(115)
-    pdf.cell(80, 6, f"Vendeur : {vente.get('Agent', '')} ({vente.get('Code', '')})", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_x(115)
-    pdf.cell(80, 6, f"Zone : {vente.get('Zone', '-')}", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_y(y_start + 25)
-
-    # ===== TABLEAU PRODUITS - comme vente payée =====
-    pdf.set_font("Arial", 'B', 10)
-    pdf.set_fill_color(*VERT)
-    pdf.set_text_color(255, 255, 255)
-    pdf.set_draw_color(*VERT)
-    pdf.set_x(12)
-    pdf.cell(62, 10, " Produit", 1, 0, 'L', True)
-    pdf.cell(22, 10, "Lot", 1, 0, 'C', True)
-    pdf.cell(18, 10, "Qte", 1, 0, 'C', True)
-    pdf.cell(38, 10, "Prix U.", 1, 0, 'C', True)
-    pdf.cell(46, 10, "Total", 1, 0, 'C', True)
-    pdf.ln()
-    pdf.set_font("Arial", '', 10)
-    pdf.set_text_color(0, 0, 0)
-    lignes = vente.get("Lignes", [{"Produit": vente.get('Produit', ''), "Qte": vente.get('Qte', 1), "Prix": vente.get('Prix', _total)}])
-    for i, li in enumerate(lignes):
-        if i % 2 == 0:
-            pdf.set_fill_color(255, 255, 255)
-        else:
-            pdf.set_fill_color(*OR_CLAIR)
-        prix = li.get('Prix', li.get('Prix Unitaire', li.get('Prix', 0)))
-        total_ligne = prix * li.get('Qte', 1)
-        pdf.set_x(12)
-        pdf.cell(62, 10, f" {str(li.get('Produit', ''))[:28]}", 1, 0, 'L', True)
-        pdf.cell(22, 10, str(li.get('Lot', '-')), 1, 0, 'C', True)
-        pdf.cell(18, 10, str(li.get('Qte', '')), 1, 0, 'C', True)
-        pdf.cell(38, 10, f"{prix} F", 1, 0, 'C', True)
-        pdf.cell(46, 10, f"{total_ligne} F CFA", 1, 0, 'C', True)
-        pdf.ln()
-    pdf.ln(4)
-
-    # ===== TOTAUX - version CREDIT =====
-    pdf.set_x(112)
-    pdf.set_font("Arial", '', 10)
-    pdf.set_text_color(*GRIS_TEXTE)
-    pdf.cell(48, 8, f"Livraison ({vente.get('Zone', '-')}):", new_x="END", new_y="LAST", align='L')
-    pdf.set_font("Arial", 'B', 10)
-    pdf.set_text_color(0, 0, 0)
-    pdf.cell(38, 8, f"{int(_livraison)} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
-
-    # Bloc TOTAL VERT
-    y_tot = pdf.get_y() + 1
-    pdf.set_fill_color(*VERT)
-    pdf.rect(112, y_tot, 86, 12, 'F')
-    pdf.set_xy(112, y_tot+1)
-    pdf.set_font("Arial", 'B', 12)
-    pdf.set_text_color(255, 255, 255)
-    pdf.cell(86, 10, f"TOTAL : {int(_total)} F CFA", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_x(112)
-    pdf.set_font("Arial", '', 10)
-    pdf.set_text_color(0, 0, 0)
-    pdf.cell(86, 7, f"AVANCE PAYEE : {int(_avance)} F CFA", new_x="LMARGIN", new_y="NEXT", align='L')
-    # Bloc RESTANT OR
-    pdf.set_fill_color(*OR)
-    pdf.rect(112, pdf.get_y(), 86, 11, 'F')
-    pdf.set_x(112)
-    pdf.set_font("Arial", 'B', 12)
-    pdf.set_text_color(255, 255, 255)
-    pdf.cell(86, 11, f"RESTANT : {int(_restant)} F CFA", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_x(112)
-    pdf.set_font("Arial", 'B', 10)
-    pdf.set_text_color(*VERT)
-    pdf.cell(86, 7, "STATUT : CREDIT - A SOLDER", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_x(112)
-    pdf.set_font("Arial", 'I', 9)
-    pdf.set_text_color(*GRIS_TEXTE)
-    pdf.cell(86, 6, "Merci de regler le restant.", new_x="LMARGIN", new_y="NEXT", align='L')
-    pdf.set_y(pdf.get_y() + 2)
-
-    # ===== PIED DE PAGE - comme vente payée =====
-    pdf.ln(8)
-    pdf.set_draw_color(*OR)
-    pdf.set_line_width(0.4)
-    pdf.line(60, pdf.get_y(), 150, pdf.get_y())
-    pdf.ln(4)
-    pdf.set_font("Arial", 'I', 8.5)
-    pdf.set_text_color(100, 100, 100)
-    pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.set_font("Arial", '', 7.5)
-    pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Merci de verifier votre commande a la livraison", new_x="LMARGIN", new_y="NEXT", align='C')
-
+    pdf.set_font("Helvetica", "B", 18)
+    _total_f = float(vente.get("total_fcfa", vente.get("total", vente.get("montant_total", 0))) or 0)
+    _avance_f = float(vente.get("avance_fcfa", vente.get("avance", vente.get("montant_avance", 0))) or 0)
+    _restant_f = vente.get("restant_fcfa", vente.get("restant", vente.get("montant_restant", None)))
+    if _restant_f is None:
+        _restant_f = _total_f - _avance_f
+    _restant_f = float(_restant_f or 0)
+    _statut_f = str(vente.get("statut", "")).upper()
+    _est_credit_f = (_restant_f > 0) or (_statut_f in ["PARTIEL", "CREDIT", "CRÉDIT"])
+    pdf.cell(0, 12, "APGIV - FACTURE", ln=True, align="C")
+    if _est_credit_f:
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.cell(0, 10, "FACTURE A CREDIT - RESTANT A PAYER", ln=True, align="C")
+    else:
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.cell(0, 10, "FACTURE PAYEE", ln=True, align="C")
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 7, "Comptabilite Centrale - Lome, Togo", ln=True, align="C")
+    pdf.cell(0, 7, f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}", ln=True, align="C")
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 8, f"Facture N: {vente.get('numero_facture', '')} | Date: {vente.get('date_vente', '')}", ln=True)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 7, f"Client: {vente.get('nom_client', '')} ({vente.get('type_client', '')})", ln=True)
+    pdf.cell(0, 7, f"Telephone: {vente.get('telephone_client', vente.get('telephone', ''))}", ln=True)
+    pdf.cell(0, 7, f"Vendeur: {vente.get('vendeur', '')}", ln=True)
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(80, 8, "Produit", border=1, align="C")
+    pdf.cell(30, 8, "Prix", border=1, align="C")
+    pdf.cell(25, 8, "Qte", border=1, align="C")
+    pdf.cell(40, 8, "Sous-total", border=1, ln=True, align="C")
+    pdf.set_font("Helvetica", "", 11)
+    for it in items:
+        _nom_it = it.get("produit_nom", it.get("nom", it.get("produit", "")))
+        _prix_it = it.get("prix_unitaire_fcfa", it.get("prix", it.get("prix_unitaire", 0)))
+        _qte_it = it.get("quantite", it.get("qte", 1))
+        _st_it = it.get("sous_total", float(_prix_it or 0) * float(_qte_it or 0))
+        pdf.cell(80, 8, str(_nom_it), border=1)
+        pdf.cell(30, 8, f"{_prix_it} FCFA", border=1, align="C")
+        pdf.cell(25, 8, str(_qte_it), border=1, align="C")
+        pdf.cell(40, 8, f"{_st_it} FCFA", border=1, ln=True, align="C")
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(0, 9, f"TOTAL: {int(_total_f)} FCFA", ln=True)
+    pdf.set_font("Helvetica", "", 12)
+    pdf.cell(0, 8, f"AVANCE PAYEE: {int(_avance_f)} FCFA", ln=True)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 10, f"RESTANT A PAYER: {int(_restant_f)} FCFA", ln=True)
+    pdf.set_font("Helvetica", "B", 12)
+    if _est_credit_f:
+        pdf.cell(0, 8, "STATUT: CREDIT - PARTIEL - A SOLDER", ln=True)
+    else:
+        pdf.cell(0, 8, "STATUT: PAYEE - SOLDEE", ln=True)
+    if _restant_f > 0:
+        pdf.set_font("Helvetica", "I", 10)
+        pdf.cell(0, 7, "Merci de regler le restant. APGIV vous remercie.", ln=True)
+    else:
+        pdf.set_font("Helvetica", "I", 10)
+        pdf.cell(0, 7, "Facture soldee. Merci pour votre achat. APGIV vous remercie.", ln=True)
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
@@ -217,6 +119,7 @@ def generer_facture_pdf_apgiv(vente, items=None):
     except Exception:
         pass
     return _data
+
 
 # --- CODE URGENCE : chargement après les fonctions supa_ ---
 
