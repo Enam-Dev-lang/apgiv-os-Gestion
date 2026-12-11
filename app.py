@@ -1125,14 +1125,23 @@ def sync_ventes_auto_caisse():
     today_data = get_today_data_caisse(all_data, today_str)
     ventes_auto = {m: 0 for m in METHODS_CAISSE}
     jour = datetime.now().strftime("%d/%m/%Y")
-    for v in st.session_state.get("ventes", []):
-        if jour in v.get("Date", ""):
-            m = _map_methode_caisse(v.get("Paiement", "Espèces"))
-            ventes_auto[m] += int(v.get("Total", 0))
+    try:
+        _rows = supa_get("ventes") or []
+    except Exception:
+        _rows = []
+    for v in _rows:
+        _d = str(v.get("date_vente", "") or "")
+        # Convertit 2026-12-11 -> 11/12/2026 pour comparer
+        if len(_d) >= 10 and _d[4] == "-":
+            _d = f"{_d[8:10]}/{_d[5:7]}/{_d[0:4]}"
+        if jour == _d:
+            m = _map_methode_caisse(v.get("Paiement", v.get("mode_paiement", v.get("methode_paiement", "Espèces"))))
+            ventes_auto[m] += int(v.get("total", v.get("montant_total", 0)) or 0)
     today_data["ventes_auto"] = ventes_auto
     all_data[today_str] = today_data
     save_caisse(all_data)
     return today_data
+
 
 def _dates_de_periode(type_periode, ref_date):
     out = []
