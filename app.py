@@ -2336,12 +2336,20 @@ elif menu == "Comptabilite Centrale":
                         vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
                         vente_pdf = {"numero_facture": numero_facture, "date_vente": str(date_vente), "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut} 
                         try:
-                            supa_insert("ventes", vente_data)
-                            for it in st.session_state.panier_vente:
-                                try:
-                                    supa_insert("ventes_items", {"numero_facture": numero_facture, "produit_nom": it.get("produit_nom", ""), "prix_unitaire": it.get("prix_unitaire", 0), "quantite": it.get("quantite", 1), "sous_total": it.get("sous_total", 0)})
-                                except Exception as e:
-                                    st.warning(f"Item non insere: {e}")
+                            vente_created = supa_insert("ventes", vente_data)
+                            # On recupere l'id uuid de la vente qu'on vient de creer
+                            vente_id = None
+                            if isinstance(vente_created, list) and len(vente_created) > 0:
+                                vente_id = vente_created[0].get("id")
+                            elif isinstance(vente_created, dict):
+                                vente_id = vente_created.get("id")
+
+                            if vente_id:
+                                for it in st.session_state.panier_vente:
+                                    try:
+                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("produit_nom", ""), "prix_unitaire_fcfa": it.get("prix_unitaire", it.get("prix_unitaire_fcfa", 0)), "quantite": it.get("quantite", 1), "sous_total": it.get("sous_total", 0)})
+                                    except Exception as e:
+                                        st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
                             pdf_bytes = generer_facture_pdf(vente_pdf, st.session_state.panier_vente)
                             st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
