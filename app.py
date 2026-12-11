@@ -2251,13 +2251,7 @@ elif menu == "Comptabilite Centrale":
     c4.metric("Mixx", f"{soldes_theoriques['Mixx']:,} F")
     c5.metric("TOTAL", f"{sum(soldes_theoriques.values()):,} F")
     st.caption(f"Journée du {date.today().strftime('%d/%m/%Y')} | Ventes auto Dashboard : {sum(today_data['ventes_auto'].values()):,} F")
-    alertes = []
-    if sum([d["montant"] for d in today_data["depenses"] if d["montant"] >= SEUIL_ALERTE_CAISSE]):
-        alertes.append(f"Dépense > {SEUIL_ALERTE_CAISSE:,}F")
-    if today_data["ouverture"] == {m: 0 for m in METHODS_CAISSE} and sum(today_data["ventes_auto"].values()) > 0:
-        alertes.append("Ventes sans ouverture")
-    if alertes:
-        st.error(" | ".join(alertes))
+    
     st.divider()
     tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
     with tabs[0]:
