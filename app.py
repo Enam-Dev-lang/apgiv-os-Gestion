@@ -2338,7 +2338,10 @@ elif menu == "Comptabilite Centrale":
                         try:
                             supa_insert("ventes", vente_data)
                             for it in st.session_state.panier_vente:
-                                supa_insert("ventes_items", {"numero_facture": numero_facture, "produit_nom": it["produit_nom"], "prix_unitaire": it["prix_unitaire"], "quantite": it["quantite"], "sous_total": it["sous_total"]})
+                                try:
+                                    supa_insert("ventes_items", {"numero_facture": numero_facture, "produit_nom": it.get("produit_nom", ""), "prix_unitaire": it.get("prix_unitaire", 0), "quantite": it.get("quantite", 1), "sous_total": it.get("sous_total", 0)})
+                                except Exception as e:
+                                    st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
                             pdf_bytes = generer_facture_pdf(vente_pdf, st.session_state.panier_vente)
                             st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
