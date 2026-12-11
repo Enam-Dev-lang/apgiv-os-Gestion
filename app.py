@@ -288,6 +288,7 @@ def page_historique_ventes():
             ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Lignes": _lignes, "id": _vid})
     except Exception as e:
         ventes = st.session_state.get("ventes", [])
+        st.write(f"DEBUG: {len(ventes)} ventes chargées depuis Supabase")
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
