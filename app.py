@@ -2319,9 +2319,9 @@ elif menu == "Comptabilite Centrale":
                                 _nouvelle_avance = _cr['Total']
                             try:
                                 _nouveau_statut = "Payee" if _nouveau_restant == 0 else "Partiel"
-                                supa_update("ventes", _cr['id'], {"avance_fcfa": _nouvelle_avance, "restant_fcfa": _nouveau_restant, "statut": _nouveau_statut})
-                            except Exception:
-                                pass
+                                supa_update("ventes", "id", _cr['id'], {"avance_fcfa": _nouvelle_avance, "restant_fcfa": _nouveau_restant, "statut": _nouveau_statut})
+                            except Exception as _e2:
+                                st.error(f"Erreur mise à jour : {_e2}")
                             if _nouveau_restant == 0:
                                 st.success(f"✅ {_cr['Client']} soldé ! La facture {_cr['Code']} rejoint les Payées.")
                             else:
