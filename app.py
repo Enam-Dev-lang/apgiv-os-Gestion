@@ -2487,19 +2487,26 @@ elif menu == "Comptabilite Centrale":
                 st.warning(f"Impossible de charger les crédits : {_e}")                    
                 
             with tab_credit:
+                st.write("DEBUG - Nombre de jours dans all_data :", len(all_data))
+                _ex = None
+                for _k, _v in all_data.items():
+                    if _v.get("ventes"):
+                        _ex = _v["ventes"][0]
+                        break
+                st.write("DEBUG - Exemple 1 vente :", _ex)
                 st.markdown("**Clients qui doivent encore**")
                 _credits = []
-            for _dt_str, _dd in all_data.items():
-                for _v in _dd.get("ventes", []):
-                    _rest = float(_v.get("restant", _v.get("Restant", 0)) or 0)
-                    if _rest > 0:
-                        _credits.append({"Date": str(_dt_str)[:10], "Client": _v.get("client", _v.get("nom", "")), "Facture": _v.get("facture", _v.get("numero", "")), "Total": _v.get("total", 0), "Restant": _rest, "Téléphone": _v.get("telephone", _v.get("tel", ""))})
-            filtre_type = st.selectbox("Filtrer par type", ["Tous", "Agent Commercial", "Boutique"], key="filtre_credit2")
-            if not _credits:
-                st.warning("Aucun crédit en cours - Restant > 0")
-            else:
-                st.dataframe(sorted(_credits, key=lambda x: str(x.get("Date", "")), reverse=True), use_container_width=True)
-                st.success(f"Total à récupérer : {sum(float(c.get('Restant', 0) or 0) for c in _credits):,.0f} F CFA - {len(_credits)} client(s)")
+                for _dt_str, _dd in all_data.items():
+                    for _v in _dd.get("ventes", []):
+                        _rest = float(_v.get("restant", _v.get("Restant", 0)) or 0)
+                        if _rest > 0:
+                            _credits.append({"Date": str(_dt_str)[:10], "Client": _v.get("client", _v.get("nom", "")), "Facture": _v.get("facture", _v.get("numero", "")), "Total": _v.get("total", 0), "Restant": _rest, "Téléphone": _v.get("telephone", _v.get("tel", ""))})
+                filtre_type = st.selectbox("Filtrer par type", ["Tous", "Agent Commercial", "Boutique"], key="filtre_credit2")
+                if not _credits:
+                    st.warning("Aucun crédit en cours - Restant > 0")
+                else:
+                    st.dataframe(sorted(_credits, key=lambda x: str(x.get("Date", "")), reverse=True), use_container_width=True)
+                    st.success(f"Total à récupérer : {sum(float(c.get('Restant', 0) or 0) for c in _credits):,.0f} F CFA - {len(_credits)} client(s)")
             with tab_rappel:
                 st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
                 st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
