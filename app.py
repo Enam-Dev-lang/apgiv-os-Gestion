@@ -992,7 +992,7 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
 
     # Bandeau VERT - comme facture vente
     pdf.set_fill_color(*VERT)
-    pdf.rect(12, 11, 186, 21, 'F')
+    pdf.rect(12, 11, 186, 22, 'F')
     if os.path.exists(LOGO_PATH):
         pdf.image(LOGO_PATH, x=15, y=12, w=28)
     pdf.set_xy(52, 13)
