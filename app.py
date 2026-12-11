@@ -210,7 +210,13 @@ def generer_facture_pdf_apgiv(vente, items=None):
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
-    return tmp.name
+    with open(tmp.name, "rb") as _f:
+        _data = _f.read()
+    try:
+        os.remove(tmp.name)
+    except Exception:
+        pass
+    return _data
 
 # --- CODE URGENCE : chargement après les fonctions supa_ ---
 
