@@ -2290,6 +2290,9 @@ elif menu == "Comptabilite Centrale":
         st.caption("Tant que Restant > 0, la facture reste ici. Dès que Restant = 0, elle quitte ce tableau et rejoint les Payées dans Historique.")
         try:
             _rows_c = supa_get("ventes") or []
+            st.write(f"DEBUG - Nombre ventes lues : {len(_rows_c)}")
+            if _rows_c:
+                st.write(f"DEBUG - Exemple : {_rows_c[-1]}")
             _credits = []
             for _vc in _rows_c:
                 _total_c = float(_vc.get("total", _vc.get("montant_total", 0)) or 0)
@@ -2304,6 +2307,7 @@ elif menu == "Comptabilite Centrale":
                     _credits.append({"Code": _vc.get("numero_facture", ""), "Client": _vc.get("nom_client", ""), "Téléphone": _vc.get("telephone", ""), "Date": _vc.get("date_vente", ""), "Total": int(_total_c), "Avance": int(_avance_c), "Restant à payer": int(_restant_c), "id": _vc.get("id")})
             if not _credits:
                 st.success("✅ Aucun crédit en cours. Toutes les factures sont soldées.")
+                
             else:
                 st.dataframe(_credits, use_container_width=True, hide_index=True)
                 st.write(f"**Total à récupérer : {sum(c['Restant à payer'] for c in _credits)} F CFA | {len(_credits)} crédit(s) en cours**")
