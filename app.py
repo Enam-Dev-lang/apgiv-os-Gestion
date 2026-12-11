@@ -2351,7 +2351,7 @@ elif menu == "Comptabilite Centrale":
                                     except Exception as e:
                                         st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
-                            pdf_bytes = generer_facture_pdf(vente_pdf, st.session_state.panier_vente)
+                            pdf_bytes = generer_facture_pdf_apgiv(vente_pdf, st.session_state.panier_vente)
                             st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
                             msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
                             wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
