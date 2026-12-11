@@ -239,8 +239,6 @@ def alerter_pdg(message, vente_code):
 
 def page_historique_ventes():
     st.header("🧾 Historique des Ventes - Modifier / Annuler / Retélécharger")
-
-# FORCER le chargement des produits - charger_produits_supabase fait un return, pas session_state
     try:
         _prods = charger_produits_supabase()
         if _prods:
@@ -252,7 +250,7 @@ def page_historique_ventes():
             _rows = supa_get("produits")
             _out = []
             for _p in (_rows or []):
-                _out.append({"id": _p.get("id"), "Produit": _p.get("nom",""), "Prix Unitaire": _p.get("prix_unitaire", _p.get("Prix Unitaire", 0)), "Stock": _p.get("stock", 0)})
+                _out.append({"id": _p.get("id"), "Produit": _p.get("nom", ""), "Prix Unitaire": _p.get("prix_unitaire", _p.get("Prix Unitaire", 0)), "Stock": _p.get("stock", 0)})
             if _out:
                 st.session_state["produits"] = _out
         except Exception:
@@ -260,19 +258,18 @@ def page_historique_ventes():
     # ===== ALERTE PDG =====
     journal = charger_journal()
     non_lus = [j for j in journal if not j.get("lu")]
-    # On montre l'alerte à tout le monde, mais surtout au PDG
     if non_lus:
         st.warning(f"🔔 {len(non_lus)} modification(s) / annulation(s) à vérifier par le PDG !")
         with st.expander("📋 Voir le journal des modifications et annulations"):
             for j in journal[:30]:
                 icone = "✅ Lu" if j.get("lu") else "🔴 Non lu"
                 st.write(f"{icone} | 📅 {j.get('date','')} | 👤 {j.get('qui','')} | Vente {j.get('vente','')} | {j.get('message','')}")
-        if st.button("✅ Marquer tout comme lu (PDG)"):
-            for j in journal:
-                j["lu"] = True
-            sauvegarder_journal(journal)
-            st.rerun()
-
+            if st.button("✅ Marquer tout comme lu (PDG)"):
+                for j in journal:
+                    j["lu"] = True
+                sauvegarder_journal(journal)
+                st.rerun()
+    # ===== CHARGEMENT VENTES =====
     ventes = []
     try:
         _rows = supa_get("ventes") or []
@@ -280,102 +277,86 @@ def page_historique_ventes():
         _items_by_vente = {}
         for _it in _items_rows:
             _items_by_vente.setdefault(_it.get("vente_id"), []).append(_it)
+        _vus = set()
         for _v in _rows:
             _vid = _v.get("id")
+            if _vid in _vus:
+                continue
+            _vus.add(_vid)
             _lignes = []
             for _it in _items_by_vente.get(_vid, []):
                 _lignes.append({"Produit": _it.get("produit_nom", ""), "produit_nom": _it.get("produit_nom", ""), "Prix": _it.get("prix_unitaire_fcfa", 0), "prix_unitaire_fcfa": _it.get("prix_unitaire_fcfa", 0), "Qte": _it.get("quantite", 1), "quantite": _it.get("quantite", 1), "Total": _it.get("sous_total", 0), "sous_total": _it.get("sous_total", 0)})
-            ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "Code": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "Client": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Statut": _v.get("statut", "VALIDEE"), "Lignes": _lignes, "id": _vid})
-    except Exception as e:
+            ventes.append({"numero_facture": _v.get("numero_facture", ""), "N Facture": _v.get("numero_facture", ""), "Code": _v.get("numero_facture", ""), "nom_client": _v.get("nom_client", ""), "Nom": _v.get("nom_client", ""), "Client": _v.get("nom_client", ""), "date_vente": _v.get("date_vente", ""), "Date": _v.get("date_vente", ""), "type_client": _v.get("type_client", ""), "total": _v.get("total", _v.get("montant_total", 0)), "Total": _v.get("total", _v.get("montant_total", 0)), "avance": _v.get("avance", _v.get("montant_avance", 0)), "Avance": _v.get("avance", _v.get("montant_avance", 0)), "restant": _v.get("restant", _v.get("montant_restant", 0)), "Restant": _v.get("restant", _v.get("montant_restant", 0)), "telephone": _v.get("telephone", ""), "Telephone": _v.get("telephone", ""), "Agent": _v.get("agent", _v.get("vendeur", "")), "Zone": _v.get("zone", ""), "Livraison": _v.get("livraison", 0), "Statut": _v.get("statut", "VALIDEE"), "Motif_annulation": _v.get("motif_annulation", ""), "Annulee_le": _v.get("annulee_le", ""), "Annulee_par": _v.get("annulee_par", ""), "Total_avant_annulation": _v.get("total_avant_annulation", ""), "Lignes": _lignes, "id": _vid})
+    except Exception:
         ventes = st.session_state.get("ventes", [])
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
-
+    # ===== FILTRES =====
     recherche = st.text_input("🔍 Rechercher (client, téléphone, N° facture)")
+    ventes_filtrees = ventes
     if recherche:
-        ventes_filtrees = [v for v in ventes if recherche.lower() in str(v).lower()]
+        ventes_filtrees = [v for v in ventes_filtrees if recherche.lower() in str(v).lower()]
     filtre_paiement = st.selectbox("Afficher :", ["Toutes les ventes", "✅ Ventes payées (Restant = 0)", "💳 Ventes à crédit (Restant > 0)"], key="filtre_paiement_historique")
     if filtre_paiement == "✅ Ventes payées (Restant = 0)":
         ventes_filtrees = [v for v in ventes_filtrees if int(v.get("Restant", v.get("restant", 0)) or 0) == 0]
     elif filtre_paiement == "💳 Ventes à crédit (Restant > 0)":
         ventes_filtrees = [v for v in ventes_filtrees if int(v.get("Restant", v.get("restant", 0)) or 0) > 0]
-    else:
-        ventes_filtrees = ventes
-
     if not ventes_filtrees:
         st.info("Aucune vente trouvée pour cette recherche.")
         return
-
-    # Plus récente en haut
     for vrai_idx, vente in enumerate(reversed(ventes_filtrees)):
-            est_annulee = vente.get("Statut") == "ANNULEE"
-            statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
-            titre = f"{statut_emoji} 📄 {vente.get('Code','')} | {vente.get('Client','')}"
+        est_annulee = vente.get("Statut") == "ANNULEE"
+        statut_emoji = "❌ ANNULÉE" if est_annulee else "✅"
+        titre = f"{statut_emoji} 📄 {vente.get('Code','')} | {vente.get('Client','')}"
+        if est_annulee:
+            titre += f" | Motif: {vente.get('Motif_annulation','')}"
+        with st.expander(titre):
+            st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
+            st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','')}")
             if est_annulee:
-                titre += f" | Motif: {vente.get('Motif_annulation','')}"
-            with st.expander(titre):
-                st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
-                st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','')}")
-                if est_annulee:
-                    st.error(f"Vente annulée le {vente.get('Annulee_le','')} par {vente.get('Annulee_par','')} - Motif : {vente.get('Motif_annulation','')} - Total avant annulation : {vente.get('Total_avant_annulation','')} F")
-
+                st.error(f"Vente annulée le {vente.get('Annulee_le','')} par {vente.get('Annulee_par','')} - Motif : {vente.get('Motif_annulation','')} - Total avant annulation : {vente.get('Total_avant_annulation','')} F")
             st.write("**Produits :**")
             lignes = vente.get("Lignes", [])
-            # Si ancienne vente sans Lignes, on reconstruit à partir des champs simples
             if not lignes and vente.get("Produit"):
                 lignes = [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte",1), "Prix": vente.get("Prix", vente.get("Prix Unitaire",0)), "Lot": vente.get("Lot","-")}]
-                vente["Lignes"] = lignes
-
+            vente["Lignes"] = lignes
             for li in lignes:
                 prix_li = li.get("Prix", li.get("Prix Unitaire", 0))
                 st.write(f"- {li.get('Produit','')} | Lot: {li.get('Lot','-')} | Qte: {li.get('Qte','')} | {prix_li} F | Total ligne: {int(li.get('Qte',1)) * float(prix_li)} F")
-
             st.write(f"**Livraison :** {vente.get('Livraison',0)} F | **TOTAL : {vente.get('Total','')} F CFA**")
-
-            # Si déjà annulée, on ne propose plus Modifier / Annuler, juste PDF
             if est_annulee:
                 pdf_path = generer_facture_pdf(vente)
                 if pdf_path:
                     with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code','')}.pdf", key=f"pdf_{vente.get('id','')}_{vrai_idx}_{vente.get('Code', '')}")
+                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code','')}.pdf", key=f"pdf_ann_{vente.get('id','')}_{vrai_idx}")
                 continue
-
             col1, col2, col3 = st.columns(3)
             with col1:
-                # Retélécharger PDF - TOUJOURS, même des années après
                 pdf_path = generer_facture_pdf(vente)
                 if pdf_path:
                     with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_{vente.get('id', '')}_{vrai_idx}_{vente.get('Code'), ''}")
+                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_{vente.get('id','')}_{vrai_idx}")
             with col2:
-                if st.button("✏️ Modifier", key=f"mod_{vrai_idx}"):
+                if st.button("✏️ Modifier", key=f"mod_{vente.get('id','')}_{vrai_idx}"):
                     st.session_state[f"edit_{vrai_idx}"] = True
                     st.session_state[f"annuler_{vrai_idx}"] = False
             with col3:
-                if st.button("🗑️ Annuler Vente", key=f"ann_{vrai_idx}"):
+                if st.button("🗑️ Annuler Vente", key=f"ann_{vente.get('id','')}_{vrai_idx}"):
                     st.session_state[f"annuler_{vrai_idx}"] = True
                     st.session_state[f"edit_{vrai_idx}"] = False
-
             # ========================================================
-            # MODIFIER - TOUT LE MONDE, TOUJOURS, + ALERTE PDG
+            # MODIFIER
             # ========================================================
             if st.session_state.get(f"edit_{vrai_idx}"):
                 st.markdown("---")
                 st.subheader(f"✏️ Modifier la vente {vente.get('Code','')}")
                 st.info("Tout le monde peut modifier, même des années après. Le PDG recevra une alerte automatique avec le détail.")
-
                 ancien_total = vente.get("Total", 0)
                 ancien_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in lignes])
-
                 nouveau_client = st.text_input("Client", vente.get("Client",""), key=f"cli_{vrai_idx}")
                 nouveau_tel = st.text_input("Téléphone", vente.get("Telephone",""), key=f"tel_{vrai_idx}")
                 nouveau_paiement = st.selectbox("Mode de paiement", ["Espèces", "Orange Money", "MTN MoMo", "Virement", "Autre"], index=0, key=f"pay_{vrai_idx}")
-                # On garde l'ancien paiement si déjà présent
-                if vente.get("Paiement") in ["Espèces", "Orange Money", "MTN MoMo", "Virement", "Autre"]:
-                    # On ne force pas, on laisse le selectbox, il sera écrasé au save si changé
-                    pass
-
                 st.write("**1. Modifier quantités / Supprimer un produit :**")
                 nouvelles_lignes = []
                 for li_idx, li in enumerate(lignes):
@@ -386,38 +367,29 @@ def page_historique_ventes():
                         nq = st.number_input("Qte", min_value=0, value=int(li.get("Qte",1)), key=f"q_{vrai_idx}_{li_idx}")
                     with c3:
                         sup = st.checkbox("Suppr.", key=f"s_{vrai_idx}_{li_idx}")
-                    # On ne touche au stock que si on enregistre, donc on stocke juste la nouvelle quantité ici
-                    # Le calcul de diff stock se fera au moment du save
                     if not sup and nq > 0:
                         copie = dict(li)
                         copie["Qte"] = nq
                         nouvelles_lignes.append(copie)
-                    elif sup:
-                        pass # sera remis en stock au save
-
                 st.write("**2. ➕ Ajouter un produit (comme une vente normale) :**")
-                produits = st.session_state.get("produits", [])
-            # Liste robuste - marche avec "Produit" ou "nom"
-            noms_produits = []
-            for p in st.session_state.get("produits", []):
-                nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
-                if nom_p and nom_p not in noms_produits:
-                    noms_produits.append(nom_p)
-
-            # Si produits vide, on recharge
-            if not noms_produits:
-                try:
-                    charger_produits_supabase()
-                    for p in st.session_state.get("produits", []):
-                        nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
-                        if nom_p and nom_p not in noms_produits:
-                            noms_produits.append(nom_p)
-                except Exception:
-                    pass
-            liste_choix = ["-- Choisir --"] + sorted(noms_produits)
-            choix_prod = st.selectbox("Produit à ajouter", liste_choix, key=f"ajout_prod_{vrai_idx}")
-            if choix_prod and choix_prod != "-- Choisir --":
-                    # Affichage instantané prix + stock, comme Dashboard
+                noms_produits = []
+                for p in st.session_state.get("produits", []):
+                    nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
+                    if nom_p and nom_p not in noms_produits:
+                        noms_produits.append(nom_p)
+                if not noms_produits:
+                    try:
+                        charger_produits_supabase()
+                        for p in st.session_state.get("produits", []):
+                            nom_p = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
+                            if nom_p and nom_p not in noms_produits:
+                                noms_produits.append(nom_p)
+                    except Exception:
+                        pass
+                liste_choix = ["-- Choisir --"] + sorted(noms_produits)
+                choix_prod = st.selectbox("Produit à ajouter", liste_choix, key=f"ajout_prod_{vrai_idx}")
+                qte_ajout = 1
+                if choix_prod and choix_prod != "-- Choisir --":
                     prod_info = None
                     for p in st.session_state.get("produits", []):
                         if (p.get("Produit") or p.get("nom") or p.get("Nom")) == choix_prod:
@@ -427,91 +399,72 @@ def page_historique_ventes():
                         prix_u = prod_info.get("Prix Unitaire") or prod_info.get("Prix") or prod_info.get("prix") or 0
                         stock_u = prod_info.get("Stock") or prod_info.get("stock") or 0
                         st.info(f"💰 Prix : {prix_u} F CFA | 📦 Stock dispo : {stock_u}")
-
-            qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
-            st.markdown("---")
-            st.markdown("**🔐 Qui modifie ? - Obligatoire pour la traçabilité**")
-            type_modif = st.selectbox("Qui modifie ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}")
-
-            nom_modif = ""
-            code_modif = ""
-            if type_modif == "👑 PDG":
-                code_modif = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_modif_{vrai_idx}")
-                nom_modif = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_modif_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
-            if type_modif == "👤 Agent vendeur":
-                nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}")
-                code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}")
-
-            if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
-                # --- IDENTIFICATION QUI MODIFIE ---
+                    qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
+                st.markdown("---")
+                st.markdown("**🔐 Qui modifie ? - Obligatoire pour la traçabilité**")
+                type_modif = st.selectbox("Qui modifie ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}")
+                nom_modif = ""
+                code_modif = ""
                 if type_modif == "👑 PDG":
-                    est_pin_pdg = hashlib.sha256(code_modif.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
-                    est_urgence_modif = (code_modif == st.session_state.get("CODE_URGENCE_PDG", "") and code_modif != "" and nom_modif.strip() != "")
-                    if not est_pin_pdg and not est_urgence_modif:
-                        st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
-                        st.stop()
-                    if est_urgence_modif:
-                        qui_modifie = f"🚨 {nom_modif.strip()} (URGENCE - PDG absent)"
+                    code_modif = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_modif_{vrai_idx}")
+                    nom_modif = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_modif_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
+                if type_modif == "👤 Agent vendeur":
+                    nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}")
+                    code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}")
+                if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
+                    if type_modif == "👑 PDG":
+                        est_pin_pdg = hashlib.sha256(code_modif.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
+                        est_urgence_modif = (code_modif == st.session_state.get("CODE_URGENCE_PDG", "") and code_modif != "" and nom_modif.strip() != "")
+                        if not est_pin_pdg and not est_urgence_modif:
+                            st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
+                            st.stop()
+                        if est_urgence_modif:
+                            qui_modifie = f"🚨 {nom_modif.strip()} (URGENCE - PDG absent)"
+                        else:
+                            qui_modifie = "PDG"
                     else:
-                        qui_modifie = "PDG"
-                else:
-                    # Agent vendeur : Nom + Code obligatoires
-                    if not nom_modif.strip() or not code_modif.strip():
-                        st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour modifier.")
-                        st.stop()
-                    qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})"
-                    # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
+                        if not nom_modif.strip() or not code_modif.strip():
+                            st.warning("⛔ Agent vendeur : Entrez votre Nom + votre Code pour modifier.")
+                            st.stop()
+                        qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})"
                     if type_modif == "👤 Agent vendeur":
                         from datetime import datetime as _dt
                         _date_vente_str = str(vente.get("Date", vente.get("date", "")))[:10]
                         _today_str = _dt.now().strftime("%d/%m/%Y")
-                        # On essaie de convertir les 2 formats : 07/12/2026 et 2026-12-07
                         _date_vente_norm = _date_vente_str
                         if "-" in _date_vente_str and len(_date_vente_str) == 10:
                             try:
-                                 _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
+                                _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
                             except Exception:
                                 pass
                         if _date_vente_norm != _today_str:
                             st.warning(f"⛔ Agent vendeur : Vous pouvez modifier que les ventes d'aujourd'hui ({_today_str}). Cette vente est du {_date_vente_norm}. Demandez au PDG.")
                             st.stop()
-                # Ajout du nouveau produit si choisi
                     prod_obj = None
                     if choix_prod != "-- Choisir --":
-                        prod_obj = next((p for p in st.session_state.get("produits", []) if p.get("Produit")==choix_prod), None)
+                        prod_obj = next((p for p in st.session_state.get("produits", []) if (p.get("Produit") or p.get("nom")) == choix_prod), None)
                     if prod_obj:
-                    # Vérifier si produit déjà dans la vente -> on additionne la quantité
                         deja = False
                         for nl in nouvelles_lignes:
-                            if nl.get("Produit")==choix_prod:
+                            if nl.get("Produit") == choix_prod:
                                 nl["Qte"] = int(nl.get("Qte",0)) + int(qte_ajout)
                                 deja = True
-                            if not deja:
-                                prix_ajout = prod_obj.get("Prix Unitaire", 0)
-                                nouvelles_lignes.append({"Produit": choix_prod, "Qte": int(qte_ajout), "Prix": prix_ajout, "Lot": prod_obj.get("Lot","-")})
-
-                    # --- MISE À JOUR STOCK AUTOMATIQUE ---
-                    # On compare anciennes lignes vs nouvelles lignes
-                    # 1. On remet tout l'ancien stock
+                        if not deja:
+                            prix_ajout = prod_obj.get("Prix Unitaire", 0)
+                            nouvelles_lignes.append({"Produit": choix_prod, "Qte": int(qte_ajout), "Prix": prix_ajout, "Lot": prod_obj.get("Lot","-")})
                     for li in lignes:
                         for p in st.session_state.get("produits", []):
-                            if p.get("Produit") == li.get("Produit"):
+                            if (p.get("Produit") or p.get("nom")) == li.get("Produit"):
                                 p["Stock"] = int(p.get("Stock",0)) + int(li.get("Qte",1))
-                    # 2. On enlève le nouveau stock
                     for nl in nouvelles_lignes:
                         for p in st.session_state.get("produits", []):
-                            if p.get("Produit") == nl.get("Produit"):
+                            if (p.get("Produit") or p.get("nom")) == nl.get("Produit"):
                                 p["Stock"] = int(p.get("Stock",0)) - int(nl.get("Qte",1))
-
-                    # --- RECALCUL AUTOMATIQUE ---
                     total_produits = sum(int(l.get("Qte",1)) * float(l.get("Prix", l.get("Prix Unitaire", 0))) for l in nouvelles_lignes)
                     nouveau_total = total_produits + float(vente.get("Livraison", 0))
-
                     vente["Lignes"] = nouvelles_lignes
                     vente["Client"] = nouveau_client
                     vente["Telephone"] = nouveau_tel
-                    # Paiement : on garde l'ancien si l'utilisateur n'a pas changé, sinon nouveau
-                    # Ici on prend la valeur du selectbox
                     vente["Paiement"] = nouveau_paiement
                     vente["Total"] = nouveau_total
                     vente["Modifiee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
@@ -522,51 +475,24 @@ def page_historique_ventes():
                             sauvegarder_produits()
                         except Exception:
                             pass
-
-                    # --- ALERTE PDG ---
                     nouveau_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in nouvelles_lignes])
                     alerter_pdg(f"✏️ MODIFIÉE par {vente.get('Modifiee_par')} | Avant: {ancien_resume} = {ancien_total}F | Après: {nouveau_resume} = {nouveau_total}F | Client: {nouveau_client}", vente.get("Code",""))
-
-                    # --- ÉCRITURE DANS LE JOURNAL ---
                     try:
                         _journal = charger_journal()
                     except Exception:
                         _journal = []
-                    _journal.insert(0, {
-                        "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                        "qui": qui_modifie,
-                        "vente": vente.get("Numero", vente.get("numero", "")),
-                        "action": f"MODIFIÉE par {qui_modifie}",
-                        "details": f"Vente {vente.get('Numero','')} modifiée par {qui_modifie}",
-                        "lu": False
-                    })
+                    _journal.insert(0, {"date": datetime.now().strftime("%d/%m/%Y %H:%M"), "qui": qui_modifie, "vente": vente.get("Code",""), "action": f"MODIFIÉE par {qui_modifie}", "details": f"Vente {vente.get('Code','')} modifiée par {qui_modifie}", "lu": False})
                     try:
                         sauvegarder_journal(_journal)
                     except Exception:
                         pass
-
                     st.session_state[f"edit_{vrai_idx}"] = False
                     st.success(f"✅ Vente modifiée ! Ancien total : {ancien_total} F -> Nouveau total : {nouveau_total} F. Stock mis à jour. Alerte envoyée au PDG.")
                     st.rerun()
-
                 if st.button("❌ Fermer sans enregistrer", key=f"close_edit_{vrai_idx}"):
                     st.session_state[f"edit_{vrai_idx}"] = False
                     st.rerun()
-
-            # ========================================================
-            # ANNULER - TOUT LE MONDE + ALERTE PDG + STOCK AUTO
-            # ========================================================
-            st.markdown("**🔐 Qui annule ?**")
-            type_annul = st.selectbox("Qui annule ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}")
-            nom_annul = ""
-            code_annul = ""
-            if type_annul == "👑 PDG":
-                code_annul = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_annul_{vrai_idx}")
-                nom_annul = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_annul_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
-            if type_annul == "👤 Agent vendeur":
-                nom_annul = st.text_input("Nom de l'agent vendeur", key=f"nom_annul_{vrai_idx}")
-                code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}")
-
+            # ANNULER
             if st.session_state.get(f"annuler_{vrai_idx}"):
                 st.markdown("---")
                 st.subheader(f"🗑️ Annuler la vente {vente.get('Code','')}")
@@ -575,97 +501,58 @@ def page_historique_ventes():
                 st.write("Produits qui vont revenir en stock :")
                 for li in lignes:
                     st.write(f"- {li.get('Produit','')} x {li.get('Qte','')}")
-
+                st.markdown("**🔐 Qui annule ?**")
+                type_annul = st.selectbox("Qui annule ? - Choisissez :", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}")
+                nom_annul = ""
+                code_annul = ""
+                if type_annul == "👑 PDG":
+                    code_annul = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_annul_{vrai_idx}")
+                    nom_annul = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_annul_{vrai_idx}", placeholder="Ex: Diane - Laisser vide si c'est le PDG")
+                if type_annul == "👤 Agent vendeur":
+                    nom_annul = st.text_input("Nom de l'agent vendeur", key=f"nom_annul_{vrai_idx}")
+                    code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}")
                 confirm = st.checkbox("✅ Oui, je confirme l'annulation de cette vente", key=f"confirm_ann_{vrai_idx}")
                 motif = st.text_input("Motif d'annulation obligatoire (ex: client a annulé, erreur de saisie, produit défectueux)", key=f"motif_ann_{vrai_idx}")
-
-                if type_annul == "👑 PDG":
-                    est_pin_pdg_annul = hashlib.sha256(code_annul.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
-                    est_urgence_annul = (code_annul == st.session_state.get("CODE_URGENCE_PDG", "") and code_annul != "" and nom_annul.strip() != "")
-                    if not est_pin_pdg_annul and not est_urgence_annul:
-                        st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
-                        st.stop()
-                    if est_urgence_annul:
-                        qui_modifie = f"🚨 {nom_annul.strip()} (URGENCE - PDG absent)"
+                if st.button("🗑️ Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
+                    if type_annul == "👑 PDG":
+                        est_pin_pdg_annul = hashlib.sha256(code_annul.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
+                        est_urgence_annul = (code_annul == st.session_state.get("CODE_URGENCE_PDG", "") and code_annul != "" and nom_annul.strip() != "")
+                        if not est_pin_pdg_annul and not est_urgence_annul:
+                            st.error("❌ Code PDG incorrect. Si PDG absent, tape le Code Urgence + ton nom d'agent.")
+                            st.stop()
+                        if est_urgence_annul:
+                            qui_modifie = f"🚨 {nom_annul.strip()} (URGENCE - PDG absent)"
+                        else:
+                            qui_modifie = "PDG"
                     else:
-                        qui_modifie = "PDG"
-                else:
-                    if not nom_annul.strip() or not code_annul.strip():
-                        st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
-                        st.stop()
-                    if not nom_annul.strip() or not code_annul.strip():
-                        st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
-                        st.stop()
-                    qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
-
-                    # --- RÈGLE 3 : Agent = que les ventes d'aujourd'hui ---
+                        if not nom_annul.strip() or not code_annul.strip():
+                            st.warning("🕵️ Agent vendeur : Entrez votre Nom + votre Code pour annuler")
+                            st.stop()
+                        qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
                     if type_annul == "👤 Agent vendeur":
                         from datetime import datetime as _dt
                         _date_vente_str = str(vente.get("Date", vente.get("date", "")))[:10]
                         _today_str = _dt.now().strftime("%d/%m/%Y")
-                        # On essaie de convertir les 2 formats : 07/12/2026 et 2026-12-07
                         _date_vente_norm = _date_vente_str
                         if "-" in _date_vente_str and len(_date_vente_str) == 10:
-                                try:
-                                    _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
-                                except Exception:
-                                    pass
+                            try:
+                                _date_vente_norm = _dt.strptime(_date_vente_str, "%Y-%m-%d").strftime("%d/%m/%Y")
+                            except Exception:
+                                pass
                         if _date_vente_norm != _today_str:
                             st.warning(f"⛔ Agent vendeur : Vous pouvez annuler que les ventes d'aujourd'hui ({_today_str}). Cette vente est du {_date_vente_norm}. Demandez au PDG.")
                             st.stop()
-
-                if st.button("🗑️ Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
                     if not confirm:
                         st.error("Coche la case de confirmation d'abord.")
                     elif not motif.strip():
                         st.error("Mets un motif d'annulation, pour que le PDG comprenne.")
                     else:
                         ancien_total = vente.get("Total", 0)
-                        # 1. STOCK AUTO : on remet tout
                         for li in lignes:
                             for p in st.session_state.get("produits", []):
-                                if p.get("Produit") == li.get("Produit"):
+                                if (p.get("Produit") or p.get("nom")) == li.get("Produit"):
                                     p["Stock"] = int(p.get("Stock",0)) + int(li.get("Qte",1))
-                        # 2. On marque ANNULEE, on ne supprime PAS
-                        vente["Statut"] = "ANNULEE"
-                        vente["Motif_annulation"] = motif
-                        vente["Annulee_par"] = qui_modifie
-                        vente["Annulee_le"] = datetime.now().strftime("%d/%m/%Y %H:%M")
-                        vente["Total_avant_annulation"] = ancien_total
-                        vente["Total"] = 0
-                        sauvegarder_ventes()
-                        if "sauvegarder_produits" in globals():
-                            try:
-                                sauvegarder_produits()
-                            except Exception:
-                                pass
-                        # 3. ALERTE PDG
-                        alerter_pdg(f"🚨 ANNULÉE par {vente.get('Annulee_par')} | Motif: {motif} | Total annulé: {ancien_total}F | Stock restauré automatiquement", vente.get("Code",""))
-                        # --- ÉCRITURE DANS LE JOURNAL ---
-                        try:
-                            _journal = charger_journal()
-                        except Exception:
-                            _journal = []
-                        _journal.insert(0, {
-                            "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                            "qui": qui_modifie,
-                            "vente": vente.get("Numero", vente.get("numero", "")),
-                            "action": f"ANNULÉE par {qui_modifie}",
-                            "details": f"Vente {vente.get('Numero','')} annulée par {qui_modifie}",
-                            "lu": False
-                        })
-                        try:
-                            sauvegarder_journal(_journal)
-                        except Exception:
-                            pass
-
-                        st.session_state[f"annuler_{vrai_idx}"] = False
-                        st.success(f"✅ Vente annulée. Stock restauré. Alerte envoyée au PDG avec motif : {motif}")
-                        st.rerun()
-
-                if st.button("❌ Fermer sans annuler", key=f"close_ann_{vrai_idx}"):
-                    st.session_state[f"annuler_{vrai_idx}"] = False
-                    st.rerun()    
+                        vente["Statut"]
 
 def sauvegarder_produits():
     # Sauvegarde le stock dans la vraie table Supabase "produits"
