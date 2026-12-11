@@ -2509,7 +2509,7 @@ elif menu == "Comptabilite Centrale":
             st.subheader("🔁 Transfert")
             st.caption("Interne = entre mes caisses, TOTAL ne change pas. Externe = l'argent sort, TOTAL diminue.")
 
-            type_transfert = st.radio(
+            type_transfert = st.selectbox(
                 "Type de transfert :",
                 ["Interne - Entre mes caisses", "Externe - L'argent sort"],
                 key="type_transfert"
