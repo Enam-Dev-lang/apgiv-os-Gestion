@@ -2338,10 +2338,9 @@ elif menu == "Comptabilite Centrale":
                         try:
                             supa_insert("ventes", vente_data)
                             for it in st.session_state.panier_vente:
-                                # On lie par numero, on recupere vente_id apres
-                                pass
+                                supa_insert("ventes_items", {"numero_facture": numero_facture, "produit_nom": it["produit_nom"], "prix_unitaire": it["prix_unitaire"], "quantite": it["quantite"], "sous_total": it["sous_total"]})
                             st.success(f"Vente {numero_facture} enregistree")
-                            pdf_bytes = generer_facture_pdf_apgiv(vente_pdf, st.session_state.panier_vente, nom_client, tel_client, vendeur_v)
+                            pdf_bytes = generer_facture_pdf(vente_pdf, st.session_state.panier_vente)
                             st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
                             msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
                             wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
