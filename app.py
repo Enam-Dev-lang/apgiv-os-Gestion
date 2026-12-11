@@ -86,20 +86,28 @@ def generer_facture_pdf_apgiv(vente, items):
 
 # --- CODE URGENCE : chargement après les fonctions supa_ ---
 
+def _supa_headers():
+    return {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation"
+    }
+
 def supa_get(table):
-    r = requests.get(f"{SUPABASE_URL}/{table}?select=*&apikey={SUPABASE_KEY}", timeout=15)
+    r = requests.get(f"{SUPABASE_URL}/{table}?select=*", headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return r.json()
 
 def supa_insert(table, data):
-    r = requests.post(f"{SUPABASE_URL}/{table}?apikey={SUPABASE_KEY}", json=data, headers={"Content-Type": "application/json", "Prefer": "return=representation"}, timeout=15)
+    r = requests.post(f"{SUPABASE_URL}/{table}", json=data, headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return r.json()[0]
 
 def supa_update(table, id_col, id_val, data):
     # CORRECTION : encoder id_val pour le filtre eq. (ex: cle avec caracteres speciaux)
     id_val_enc = urllib.parse.quote(str(id_val), safe='')
-    r = requests.patch(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", json=data, headers={"Content-Type": "application/json", "Prefer": "return=representation"}, timeout=15)
+    r = requests.patch(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}", json=data, headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return r.json()
 
@@ -107,7 +115,7 @@ def supa_update_stock(pid, stock):
     return supa_update("produits", "id", pid, {"stock_actuel": stock})
 
 def supa_delete_all(table):
-    r = requests.delete(f"{SUPABASE_URL}/{table}?id=neq.0&apikey={SUPABASE_KEY}", headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+    r = requests.delete(f"{SUPABASE_URL}/{table}?id=neq.0&apikey={SUPABASE_KEY}", headers=_supa_headers())
     r.raise_for_status()
     return True
 
