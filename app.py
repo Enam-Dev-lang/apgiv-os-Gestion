@@ -2244,6 +2244,17 @@ elif menu == "Comptabilite Centrale":
     soldes_theoriques = {}
     for m in METHODS_CAISSE:
         soldes_theoriques[m] = today_data["ouverture"].get(m, 0) + today_data["ventes_auto"].get(m, 0) + sum([v["montant"] for v in today_data["ventes_manuelles"] if v["methode"] == m]) - sum([d["montant"] for d in today_data["depenses"] if d["methode"] == m]) + sum([t["montant"] if t["vers"] == m else -t["montant"] for t in today_data["transferts"]])
+        # --- Correctif Transferts : Interne = TOTAL pareil, Externe = TOTAL diminue ---
+    for t in today_data.get("transferts", []):
+        mont = t.get("montant", 0) or 0
+        de_t = t.get("de", "")
+        vers_t = t.get("vers", "")
+        type_t = t.get("type", "Interne")
+        if de_t in soldes_theoriques:
+            soldes_theoriques[de_t] -= mont
+        if type_t == "Interne" and vers_t in soldes_theoriques:
+            soldes_theoriques[vers_t] += mont
+    # Externe : on ne rajoute rien, l'argent est sorti
     c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Espèces", f"{soldes_theoriques['Espèces']:,} F")
     c2.metric("Flooz", f"{soldes_theoriques['Flooz']:,} F")
@@ -2501,7 +2512,6 @@ elif menu == "Comptabilite Centrale":
             type_transfert = st.radio(
                 "Type de transfert :",
                 ["Interne - Entre mes caisses", "Externe - L'argent sort"],
-                horizontal=True,
                 key="type_transfert"
             )
             is_externe = type_transfert.startswith("Externe")
