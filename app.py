@@ -2661,7 +2661,7 @@ elif menu == "Comptabilite Centrale":
                             if vente_id:
                                 for it in st.session_state.panier_vente:
                                     try:
-                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("produit_nom", ""), "prix_unitaire_fcfa": it.get("prix_unitaire", it.get("prix_unitaire_fcfa", 0)), "quantite": it.get("quantite", 1), "sous_total": it.get("sous_total", 0)})
+                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot": _lot(it)})
                                     except Exception as e:
                                         st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
@@ -3030,6 +3030,7 @@ elif menu == "Comptabilite Centrale":
             if hist:
                 st.dataframe(pd.DataFrame(hist), use_container_width=True)
         else:
+            pin_view = False
             if pin_view:
                 st.error("PIN incorrect")
             st.info("PIN PDG actuel — même que Compta Privée")
