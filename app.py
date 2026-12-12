@@ -2278,23 +2278,25 @@ elif menu == "Comptabilite Centrale":
 
         else:
             with st.form("ouverture"):
-                c1, c2 = st.columns(2)
-                user_ouv = c1.text_input("Qui ouvre ? *")
-                o_espece = c1.number_input("Espèces", 0, step=1000)
-                o_flooz = c2.number_input("Flooz", 0, step=1000)
-                o_tmoney = c1.number_input("TMoney", 0, step=1000)
-                o_mixx = c2.number_input("Mixx", 0, step=1000)
-                if st.form_submit_button("Valider Ouverture", use_container_width=True):
-                    if not user_ouv:
-                        st.error("Nom obligatoire")
-                    else:
-                        today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
-                        today_data["ouverture_par"] = user_ouv
-                        today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
-                        add_log_caisse(today_data, "OUVERTURE", user_ouv, sum([o_espece, o_flooz, o_tmoney, o_mixx]), "TOUS", "")
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        st.rerun()
+                    c1, c2 = st.columns(2)
+                    user_ouv = c1.text_input("Qui ouvre ? *", placeholder="Ex: Diane")
+                    code_ouv = c2.text_input("Code agent *", placeholder="Ex: APG-001")
+                    o_espece = c1.number_input("Espèces", 0, step=1000)
+                    o_flooz = c2.number_input("Flooz", 0, step=1000)
+                    o_tmoney = c1.number_input("TMoney", 0, step=1000)
+                    o_mixx = c2.number_input("Mixx", 0, step=1000)
+                    if st.form_submit_button("Valider Ouverture", use_container_width=True):
+                        if not user_ouv or not code_ouv:
+                            st.error("Nom et Code agent obligatoires")
+                        else:
+                            today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
+                            today_data["ouverture_par"] = user_ouv
+                            today_data["ouverture_code"] = code_ouv
+                            today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
+                            add_log_caisse(today_data, "OUVERTURE", user_ouv, sum([o_espece, o_flooz, o_tmoney, o_mixx]), "", f"Code: {code_ouv}")
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.rerun()
     with tabs[1]:
         st.markdown("**Sortie**")
         with st.form("depense"):
