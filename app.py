@@ -2357,6 +2357,55 @@ elif menu == "Comptabilite Centrale":
                     all_data[today_str] = today_data
                     save_caisse(all_data)
                     st.rerun()
+  # --- 📋 Dépenses du jour - Modifier / Annuler ---
+        st.divider()
+        st.markdown("**📋 Dépenses du jour - Corriger si erreur**")
+        deps = today_data.get("depenses", [])
+        if not deps:
+            st.caption("Aucune dépense enregistrée aujourd'hui.")
+        else:
+            for idx, d in enumerate(deps):
+                if d.get("annulee"):
+                    st.caption(f"❌ ANNULÉE - {d.get('heure','')} | {d.get('qui','')} - Code {d.get('code','-')} | {d.get('montant',0):,} F - {d.get('motif','')} - {d.get('note','')}")
+                    continue
+                with st.expander(f"{d.get('heure','')} | {d.get('qui','')} - Code {d.get('code','-')} | {d.get('montant',0):,} F - {d.get('motif','')} - {d.get('methode','')}"):
+                    st.caption(f"Justification : {d.get('note','')}")
+                    with st.form(f"corriger_dep_{idx}"):
+                        c1, c2 = st.columns(2)
+                        code_corr_dep = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_dep_{idx}")
+                        new_montant = c1.number_input("Montant corrigé", 0, step=500, value=int(d.get("montant", 0)), key=f"mont_{idx}")
+                        meth_list = METHODS_CAISSE if "METHODS_CAISSE" in locals() else ["Espèces", "Flooz", "TMoney", "Mixx"]
+                        meth_idx = meth_list.index(d.get("methode", meth_list[0])) if d.get("methode") in meth_list else 0
+                        new_methode = c2.selectbox("Méthode corrigée", meth_list, index=meth_idx, key=f"meth_{idx}")
+                        new_note = c2.text_area("Justification corrigée", value=d.get("note", ""), key=f"note_{idx}")
+                        b1, b2 = st.columns(2)
+                        btn_mod_dep = b1.form_submit_button("✏️ Modifier", use_container_width=True)
+                        btn_ann_dep = b2.form_submit_button("❌ Annuler Dépense", use_container_width=True)
+                        if btn_mod_dep:
+                            if not code_corr_dep:
+                                st.error("Code agent obligatoire")
+                            else:
+                                ancien = int(d.get("montant", 0))
+                                d["montant"] = new_montant
+                                d["methode"] = new_methode
+                                d["note"] = new_note
+                                d["code"] = code_corr_dep
+                                add_log_caisse(today_data, "MODIFICATION DEPENSE", d.get("qui",""), new_montant, new_methode, f"Code: {code_corr_dep} - Ancien: {ancien:,} -> Nouveau: {new_montant:,} - {d.get('motif','')}")
+                                all_data[today_str] = today_data
+                                save_caisse(all_data)
+                                st.success("Dépense modifiée - tracée dans Journal PDG")
+                                st.rerun()
+                        if btn_ann_dep:
+                            if not code_corr_dep:
+                                st.error("Code agent obligatoire")
+                            else:
+                                d["annulee"] = True
+                                add_log_caisse(today_data, "ANNULATION DEPENSE", d.get("qui",""), int(d.get("montant",0)), d.get("methode",""), f"Code: {code_corr_dep} - Dépense annulée - {d.get('motif','')} - {d.get('note','')}")
+                                all_data[today_str] = today_data
+                                save_caisse(all_data)
+                                st.warning("Dépense annulée - gardée dans Journal PDG")
+                                st.rerun()
+
 
         st.markdown("### Vente Manuelle - Credit")
         tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
