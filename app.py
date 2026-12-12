@@ -1619,7 +1619,7 @@ if menu == "Tableau de Bord APGIV":
                             restant = 0
                             statut = "Paye"
             
-                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
+                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": 0, "zone": "", "statut": statut}
                             vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
 
                             try:
@@ -2647,7 +2647,8 @@ elif menu == "Comptabilite Centrale":
                         st.error("Nom, Telephone et Vendeur obligatoires")
                     else:
                         statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
-                        vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
+                        
+                        vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": 0, "zone": "", "statut": statut}
                         vente_pdf = {"numero_facture": numero_facture, "date_vente": str(date_vente), "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut} 
                         try:
                             vente_created = supa_insert("ventes", vente_data)
