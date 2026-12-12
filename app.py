@@ -2835,6 +2835,83 @@ elif menu == "Compta Privee":
                 st.download_button("📥 Télécharger Rapport Journalier CSV", data=csv, file_name=f"Rapport_{today.replace('/','-')}.csv", mime="text/csv", width='stretch')
         else:
             st.info("Aucune vente encore - Bilan vide")
+            # ===== 📜 JOURNAL COMPLET - ARCHIVAGE PDG - Ouverture -> Fermeture =====
+    st.divider()
+    st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white;">📜 JOURNAL COMPLET - ARCHIVAGE PDG - Rien n\'échappe</div></div>', unsafe_allow_html=True)
+    st.caption("Toutes les activités de la caisse, de l'Ouverture à la Fermeture. Qui fait quoi, quand, combien, par quelle caisse.")
+
+    # Choix du jour à consulter
+    all_caisse = load_caisse()
+    dates_dispo = sorted(all_caisse.keys(), reverse=True)
+    if not dates_dispo:
+        st.info("Aucun journal pour le moment.")
+    else:
+        date_choisie_journal = st.selectbox("Choisir le jour à consulter :", dates_dispo, key="journal_date_pdg")
+        data_jour = all_caisse.get(date_choisie_journal, {})
+        logs_jour = data_jour.get("logs", [])
+
+        # --- On reconstruit aussi ce qui n'est pas dans logs, pour que rien n'échappe ---
+        journal = []
+        # Ouverture
+        if data_jour.get("ouverture"):
+            journal.append({"Heure": "08:00:00", "Qui": "-", "Action": "OUVERTURE", "Détail": str(data_jour.get("ouverture")), "Montant": sum(data_jour.get("ouverture", {}).values()), "Caisse": "Toutes"})
+        # Logs = Ventes, Dépenses, Transferts, Fermeture... déjà enregistrés
+        for l in logs_jour:
+            journal.append({
+                "Heure": l.get("heure", ""),
+                "Qui": l.get("user", ""),
+                "Action": l.get("action", ""),
+                "Détail": l.get("note", "") or l.get("methode", ""),
+                "Montant": l.get("montant", 0),
+                "Caisse": l.get("methode", ""),
+            })
+        # Transferts du jour (au cas où log manquant)
+        for t in data_jour.get("transferts", []):
+            journal.append({"Heure": t.get("heure", ""), "Qui": t.get("qui", ""), "Action": f"TRANSFERT {t.get('type','')}", "Détail": f"{t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')} - {t.get('beneficiaire','')} - Code: {t.get('code','')} - N°: {t.get('numero','')}", "Montant": t.get("montant", 0), "Caisse": t.get("de", "")})
+        # Dépenses du jour
+        for d in data_jour.get("depenses", []):
+            journal.append({"Heure": d.get("heure", ""), "Qui": d.get("qui", d.get("user","")), "Action": "DEPENSE", "Détail": f"{d.get('motif','')} - {d.get('note','')}", "Montant": d.get("montant", 0), "Caisse": d.get("methode", d.get("caisse",""))})
+
+        journal = sorted(journal, key=lambda x: str(x.get("Heure", "")))
+        if journal:
+            import pandas as pd
+            df_journal = pd.DataFrame(journal)
+            st.dataframe(df_journal, use_container_width=True, hide_index=True)
+            st.caption(f"Total lignes archivées ce jour : {len(df_journal)} | Total montants tracés : {sum([j.get('Montant',0) or 0 for j in journal]):,} F")
+            # PDF téléchargeable
+            try:
+                from fpdf import FPDF
+                pdf = FPDF(orientation="L", unit="mm", format="A4")
+                pdf.add_page()
+                pdf.set_font("Helvetica", "B", 13)
+                pdf.cell(0, 10, f"JOURNAL COMPLET - {date_choisie_journal} - APGIV - Archivage PDG", ln=True, align="C")
+                pdf.set_font("Helvetica", "", 8)
+                pdf.cell(0, 6, "Ouverture -> Fermeture | Qui fait quoi, quand, combien, par quelle caisse | Rien n'echappe", ln=True, align="C")
+                pdf.ln(3)
+                # En-tête
+                cols = ["Heure", "Qui", "Action", "Detail", "Montant", "Caisse"]
+                widths = [22, 30, 32, 120, 30, 30]
+                pdf.set_font("Helvetica", "B", 8)
+                for i, c in enumerate(cols):
+                    pdf.cell(widths[i], 7, c, border=1)
+                pdf.ln()
+                pdf.set_font("Helvetica", "", 7)
+                for j in journal:
+                    txt_detail = str(j.get("Détail", ""))[:110]
+                    pdf.cell(widths[0], 6, str(j.get("Heure", "")), border=1)
+                    pdf.cell(widths[1], 6, str(j.get("Qui", ""))[:18], border=1)
+                    pdf.cell(widths[2], 6, str(j.get("Action", ""))[:20], border=1)
+                    pdf.cell(widths[3], 6, txt_detail, border=1)
+                    pdf.cell(widths[4], 6, f"{j.get('Montant',0):,}", border=1, align="R")
+                    pdf.cell(widths[5], 6, str(j.get("Caisse", ""))[:18], border=1)
+                    pdf.ln()
+                pdf_bytes = bytes(pdf.output())
+                st.download_button("📄 Télécharger PDF Journal du jour", data=pdf_bytes, file_name=f"Journal_Complet_{date_choisie_journal}.pdf", mime="application/pdf", width="stretch")
+            except Exception as e:
+                csv_j = df_journal.to_csv(index=False).encode("utf-8")
+                st.download_button("📄 Télécharger Journal CSV (PDF indisponible)", data=csv_j, file_name=f"Journal_{date_choisie_journal}.csv", mime="text/csv", width="stretch")
+        else:
+            st.info("Aucune activité archivée ce jour-là.")
         st.divider()
         c_sec1, c_sec2 = st.columns(2, gap="large")
         with c_sec1:
