@@ -1165,24 +1165,53 @@ def _map_methode_caisse(methode_dashboard):
     return "Espèces"
 
 def load_caisse():
-    # 1. Essaie Supabase d'abord
+    # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres, plus de json.
     try:
-        rows = supa_get("parametres")
-        for r in rows:
-            if r.get("cle") == "caisse_json":
-                data = json.loads(r.get("valeur") or "{}")
-                if isinstance(data, dict) and data:
-                    return data
+        ventes = supa_get("ventes") or []
+        items = supa_get("ventes_items") or []
     except Exception:
-        pass
-    # 2. Sinon, ancien fichier local (pour récupérer tes anciennes données)
-    try:
-        if os.path.exists(CAISSE_FILE):
-            with open(CAISSE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except Exception:
-        pass
-    return {}
+        return []
+
+    # Groupe les items par vente_id
+    by_vente = {}
+    for it in items:
+        vid = it.get("vente_id")
+        if vid not in by_vente:
+            by_vente[vid] = []
+        by_vente[vid].append(it)
+
+    out = []
+    for v in ventes:
+        vid = v.get("id")
+        its = by_vente.get(vid, [])
+        # Produit : "Organique (B12) x2"
+        noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
+        qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
+        sous_total = sum([float(x.get("sous_total", 0) or 0) for x in its]) if its else float(v.get("total_fcfa", 0) or 0)
+        livraison = float(v.get("livraison_fcfa", 0) or 0)
+        total = float(v.get("total_fcfa", 0) or 0)
+        # Si total_fcfa est à 0 (anciennes ventes), on le recalcule à partir des items
+        if total == 0 and sous_total > 0:
+            total = sous_total + livraison
+
+        out.append({
+            "Date": str(v.get("date_vente",""))[:16].replace("T"," "),
+            "Produit": noms,
+            "Qte": qte_tot,
+            "SousTotal": int(sous_total),
+            "Livraison": int(livraison),
+            "Zone": v.get("zone","") or "",
+            "Total": int(total),
+            "Paiement": v.get("paiement","") or v.get("mode_paiement","") or "Espèces",
+            "Agent": v.get("vendeur","") or "",
+            "Code": v.get("numero_facture","") or "",
+            "Lot": ", ".join([str(x.get("lot","-")) for x in its]) if its else "-",
+            "Client": v.get("nom_client","") or "",
+        })
+    # Plus récentes en bas comme avant, ou tri par date
+    out.sort(key=lambda x: x["Date"])
+    return out
+
 
 def save_caisse(data):
     # 1. Sauvegarde dans Supabase (c'est celle qui survit au F5 / redémarrage)
