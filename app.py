@@ -2275,6 +2275,48 @@ elif menu == "Comptabilite Centrale":
             _o3.metric("📱 TMoney", f"{int(_ouv.get('TMoney', 0)):,} F")
             _o4.metric("📱 Mixx", f"{int(_ouv.get('Mixx', 0)):,} F")
             st.caption(f"Total ouverture : {int(sum(_ouv.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
+# --- ✏️ Corriger Ouverture en cas d'erreur ---
+            with st.expander("✏️ Modifier / ❌ Annuler Ouverture - en cas d'erreur"):
+                        st.caption(f"Ouvert par : {today_data.get('ouverture_par','')} - Code : {today_data.get('ouverture_code','-')}")
+                        with st.form("corriger_ouverture"):
+                            cc1, cc2 = st.columns(2)
+                            code_corr = cc1.text_input("Code agent * pour confirmer correction", placeholder="Ex: APG-001")
+                            mod_espece = cc1.number_input("Espèces corrigées", 0, step=1000, value=int(_ouv.get('Espèces', 0)))
+                            mod_flooz = cc2.number_input("Flooz corrigés", 0, step=1000, value=int(_ouv.get('Flooz', 0)))
+                            mod_tmoney = cc1.number_input("TMoney corrigés", 0, step=1000, value=int(_ouv.get('TMoney', 0)))
+                            mod_mixx = cc2.number_input("Mixx corrigés", 0, step=1000, value=int(_ouv.get('Mixx', 0)))
+                            b_mod, b_ann = st.columns(2)
+                            btn_mod = b_mod.form_submit_button("✏️ Modifier Ouverture", use_container_width=True)
+                            btn_ann = b_ann.form_submit_button("❌ Annuler Ouverture", use_container_width=True)
+                            if btn_mod:
+                                if not code_corr:
+                                    st.error("Code agent obligatoire pour modifier")
+                                else:
+                                    ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
+                                    nouveau = {"Espèces": mod_espece, "Flooz": mod_flooz, "TMoney": mod_tmoney, "Mixx": mod_mixx}
+                                    nouveau_total = int(sum(nouveau.values()))
+                                    today_data["ouverture"] = nouveau
+                                    today_data["ouverture_code"] = code_corr
+                                    add_log_caisse(today_data, "MODIFICATION OUVERTURE", today_data.get("ouverture_par",""), nouveau_total, "", f"Code: {code_corr} - Ancien: {ancien_total:,} -> Nouveau: {nouveau_total:,}")
+                                    all_data[today_str] = today_data
+                                    save_caisse(all_data)
+                                    st.success("Ouverture modifiée - tracée dans Journal PDG")
+                                    st.rerun()
+                            if btn_ann:
+                                if not code_corr:
+                                    st.error("Code agent obligatoire pour annuler")
+                                else:
+                                    ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
+                                    add_log_caisse(today_data, "ANNULATION OUVERTURE", today_data.get("ouverture_par",""), ancien_total, "", f"Code: {code_corr} - Ouverture annulée, à refaire")
+                                    today_data["ouverture"] = {}
+                                    today_data["ouverture_par"] = ""
+                                    today_data["ouverture_code"] = ""
+                                    today_data["heure_ouverture"] = ""
+                                    all_data[today_str] = today_data
+                                    save_caisse(all_data)
+                                    st.warning("Ouverture annulée - refais l'Ouverture")
+                                    st.rerun()
+
 
         else:
             with st.form("ouverture"):
