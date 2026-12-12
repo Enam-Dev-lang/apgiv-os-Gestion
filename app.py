@@ -2583,41 +2583,48 @@ elif menu == "Comptabilite Centrale":
                                     else:
                                         st.success(f"✅ {int(_montant_enc)} F encaissé. Il reste {_nouveau_restant} F pour {_cr['Client']}.")
                                     st.rerun()
-                    with st.expander(f"✏️ Modifier / ❌ Annuler - {_cr['Code']}"):
-                                            st.caption(f"Client : {_cr['Client']} | Total : {_cr['Total']:,} | Avance : {_cr['Avance']:,} | Restant : {_cr['Restant à payer']:,}")
-                                            with st.form(f"corriger_credit_{_cr['id']}"):
-                                                qui_corr_cr = st.text_input("Qui corrige ? *", placeholder="Ex: Diane", key=f"qui_cr_{_cr['id']}")
-                                                code_corr_cr = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_cr2_{_cr['id']}")
-                                                new_avance_cr = st.number_input("Avance corrigée", min_value=0, value=int(_cr['Avance']), step=500, key=f"av_cr_{_cr['id']}")
-                                                new_total_cr = st.number_input("Total corrigé", min_value=0, value=int(_cr['Total']), step=500, key=f"tot_cr_{_cr['id']}")
-                                                b_mod_cr, b_ann_cr = st.columns(2)
-                                                btn_mod_cr = b_mod_cr.form_submit_button("✏️ Modifier Crédit", use_container_width=True)
-                                                btn_ann_cr = b_ann_cr.form_submit_button("❌ Annuler Vente", use_container_width=True)
-                                                if btn_mod_cr:
-                                                    if not code_corr_cr or not qui_corr_cr:
-                                                        st.error("Nom + Code agent obligatoires")
-                                                    else:
-                                                        new_restant_cr = max(0, int(new_total_cr) - int(new_avance_cr))
-                                                        new_statut_cr = "Payee" if new_restant_cr == 0 else "Partiel"
-                                                        try:
-                                                            supa_update("ventes", "id", _cr['id'], {"avance_fcfa": int(new_avance_cr), "restant_fcfa": int(new_restant_cr), "total_fcfa": int(new_total_cr), "statut": new_statut_cr})
-                                                            st.success(f"Crédit modifié - Code {code_corr_cr} - Nouveau Restant : {new_restant_cr:,} F")
-                                                            st.rerun()
-                                                        except Exception as _e_mod:
-                                                            st.error(f"Erreur modification : {_e_mod}")
-                                                if btn_ann_cr:
-                                                    if not code_corr_cr:
-                                                        st.error("Code agent obligatoire")
-                                                    else:
-                                                        try:
-                                                            supa_update("ventes", "id", _cr['id'], {"statut": "annulee", "restant_fcfa": 0})
-                                                            st.warning(f"Vente {_cr['Code']} annulée - Code {code_corr_cr} - Elle ne s'affichera plus dans Crédits en cours")
-                                                            st.rerun()
-                                                        except Exception as _e_ann:
-                                                            st.error(f"Erreur annulation : {_e_ann}")
                 except Exception as _e:
-                    st.warning(f"Impossible de charger les crédits : {_e}")                
-                    
+                    st.warning(f"Impossible de charger les crédits : {_e}")
+                # --- ✏️ Corriger UN crédit - Choisir dans la liste ---
+                st.divider()
+                st.markdown("**✏️ Corriger / ❌ Annuler un crédit**")
+                try:
+                    rows_c2 = supa_get("ventes")
+                    _credits2 = [r for r in rows_c2 if (r.get("statut") or "") not in ("Payee", "annulee", "annulé") and float(r.get("restant_fcfa", 0) or 0) > 0]
+                    if not _credits2:
+                        st.caption("Aucun crédit à corriger.")
+                    else:
+                        _choix = {f"{r.get('client_nom','?')} - {r.get('numero_facture','?')} - Reste {float(r.get('restant_fcfa',0) or 0):,.0f} F": r for r in _credits2}
+                        _label_choisi = st.selectbox("Choisir le crédit à corriger *", list(_choix.keys()))
+                        _cr2 = _choix[_label_choisi]
+                        st.caption(f"Client : {_cr2.get('client_nom')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
+                        with st.form("corriger_credit_unique"):
+                            qui_corr_cr2 = st.text_input("Qui corrige ? *", placeholder="Ex: Diane")
+                            code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001")
+                            new_avance_cr2 = st.number_input("Avance corrigée", min_value=0, value=int(float(_cr2.get('avance_fcfa',0) or 0)), step=500)
+                            new_total_cr2 = st.number_input("Total corrigé", min_value=0, value=int(float(_cr2.get('total_fcfa',0) or 0)), step=500)
+                            b_mod2, b_ann2 = st.columns(2)
+                            btn_mod2 = b_mod2.form_submit_button("✏️ Modifier Crédit", use_container_width=True)
+                            btn_ann2 = b_ann2.form_submit_button("❌ Annuler Vente", use_container_width=True)
+                            if btn_mod2:
+                                if not qui_corr_cr2 or not code_corr_cr2:
+                                    st.error("Nom + Code agent obligatoires")
+                                else:
+                                    new_restant2 = max(0, int(new_total_cr2) - int(new_avance_cr2))
+                                    new_statut2 = "Payee" if new_restant2 == 0 else "Partiel"
+                                    supa_update("ventes", "id", _cr2['id'], {"avance_fcfa": int(new_avance_cr2), "restant_fcfa": int(new_restant2), "total_fcfa": int(new_total_cr2), "statut": new_statut2})
+                                    st.success(f"Crédit modifié par {qui_corr_cr2} - Code {code_corr_cr2} - Nouveau Restant : {new_restant2:,} F")
+                                    st.rerun()
+                            if btn_ann2:
+                                if not qui_corr_cr2 or not code_corr_cr2:
+                                    st.error("Nom + Code agent obligatoires")
+                                else:
+                                    supa_update("ventes", "id", _cr2['id'], {"statut": "annulee", "restant_fcfa": 0})
+                                    st.warning(f"Vente {_cr2.get('numero_facture')} annulée par {qui_corr_cr2} - Code {code_corr_cr2}")
+                                    st.rerun()
+                except Exception as _e2:
+                    st.warning(f"Impossible de charger correction crédits : {_e2}")             
+                                
             with tab_rappel:
                 st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
                 st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
