@@ -164,8 +164,23 @@ def supa_get(table):
 
 def supa_insert(table, data):
     r = requests.post(f"{SUPABASE_URL}/{table}", json=data, headers=_supa_headers(), timeout=15)
-    r.raise_for_status()
-    return r.json()[0]
+    if r.status_code >= 400:
+        # Affiche la VRAIE raison de Supabase + les données envoyées
+        try:
+            st.error(f"Supabase {table} : {r.status_code} - {r.text[:1000]}")
+        except Exception:
+            pass
+        try:
+            st.write("Données envoyées :", data)
+        except Exception:
+            pass
+        # On ne plante pas, on retourne None pour que l'app continue en local
+        return None
+    try:
+        j = r.json()
+        return j[0] if isinstance(j, list) and j else j
+    except Exception:
+        return None
 
 def supa_update(table, id_col, id_val, data):
     # CORRECTION : encoder id_val pour le filtre eq. (ex: cle avec caracteres speciaux)
