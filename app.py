@@ -2300,17 +2300,18 @@ elif menu == "Comptabilite Centrale":
     with tabs[1]:
         st.markdown("**Sortie**")
         with st.form("depense"):
-            user_dep = st.text_input("Qui sort ? *")
+            user_dep = st.text_input("Qui sort ? *", placeholder="Ex: Diane")
+            code_dep = st.text_input("Code agent *", placeholder="Ex: APG-001")
             montant = st.number_input("Montant", 100, step=500)
             methode = st.selectbox("Méthode", METHODS_CAISSE)
             motif = st.selectbox("Motif", ["Retrait proprio", "Achat stock", "Crédit", "Loyer", "Transport", "Autre"])
             note = st.text_area("Justification *")
             if st.form_submit_button("Enregistrer Dépense", type="primary"):
-                if not user_dep or not note:
-                    st.error("User + justification obligatoires")
+                if not user_dep or not code_dep or not note:
+                    st.error("Nom + Code agent + justification obligatoires")
                 else:
-                    today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "user": user_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
-                    add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note}")
+                    today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
+                    add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note} - Code: {code_dep}")
                     all_data[today_str] = today_data
                     save_caisse(all_data)
                     st.rerun()
