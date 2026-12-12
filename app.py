@@ -1280,7 +1280,7 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
     pdf.cell(0,10, "  CHIFFRES CLES", new_x="LMARGIN", new_y="NEXT", fill=True)
     pdf.set_text_color(0,0,0)
     pdf.set_font("Arial", '', 11)
-    lignes_cles = [("Ouverture totale", stats['total_ouverture']), ("Ventes totales (Auto Dashboard + Manuelles)", stats['total_ventes']), ("  - Ventes Auto Dashboard", sum(stats['ventes_auto'].values())), ("  - Ventes Manuelles Caisse", sum(stats['ventes_man'].values())), ("Depenses totales", stats['total_depenses']), ("Solde theorique (Ouverture + Ventes - Depenses)", stats['solde_theorique']), ("Benefice estime 42% sur ventes", stats['benefice_estime'])]
+    lignes_cles = [("Ouverture totale", stats['total_ouverture']), ("Ventes totales (Auto Tableau de Bord APGIV + Manuelles)", stats['total_ventes']), ("  - Ventes Auto Tableau de Bord APGIV", sum(stats['ventes_auto'].values())), ("  - Ventes Manuelles Caisse", sum(stats['ventes_man'].values())), ("Depenses totales", stats['total_depenses']), ("Solde theorique (Ouverture + Ventes - Depenses)", stats['solde_theorique']), ("Benefice estime 42% sur ventes", stats['benefice_estime'])]
     for lib, val in lignes_cles:
         pdf.cell(130,8, f"  {lib}", 1)
         pdf.cell(60,8, f"{val:,} F CFA", 1, 1, 'R')
@@ -1414,7 +1414,7 @@ with st.sidebar:
     if os.path.exists(LOGO_PATH):
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
-    menu = st.radio("NAVIGATION", ["Dashboard", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
+    menu = st.radio("NAVIGATION", ["Tableau de Bord APGIV", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
     if st.button("🔄 Recharger Supabase"):
         st.session_state.stock = charger_produits_supabase()
         st.session_state.agents = charger_agents_supabase()
@@ -1437,7 +1437,7 @@ st.markdown(f"""
 
 df_stock = pd.DataFrame(st.session_state.stock)
 
-if menu == "Dashboard":
+if menu == "Tableau de Bord APGIV":
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "")]
     top_mois_nom = "— Aucune vente —"
@@ -1493,7 +1493,7 @@ if menu == "Dashboard":
                     st.session_state.stock = [s for s in st.session_state.stock if s["Produit"] != prod_act["Produit"]]
                     st.success(f"{prod_act['Produit']} supprimé !")
                     st.rerun()
-    # CORRECTION 3 : TOUT ce bloc Caisse etait hors du if menu == "Dashboard" -> il s'affichait partout. Maintenant indente dedans.
+    # CORRECTION 3 : TOUT ce bloc Caisse etait hors du if menu == "Tableau de Bord APGIV" -> il s'affichait partout. Maintenant indente dedans.
     st.markdown(f"""<div class="section-header" style="background: linear-gradient(90deg, {VERT} 0%, {VERT_FONCE} 60%, {OR} 100%);"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:14px">CAISSE INTELLIGENTE - VENTE + LIVRAISON + FACTURE PDF + Envoie WhatsApp</div></div>""", unsafe_allow_html=True)
     col1,col2 = st.columns(2, gap="large")
     with col1:
@@ -2261,7 +2261,7 @@ elif menu == "Comptabilite Centrale":
     c3.metric("TMoney", f"{soldes_theoriques['TMoney']:,} F")
     c4.metric("Mixx", f"{soldes_theoriques['Mixx']:,} F")
     c5.metric("TOTAL", f"{sum(soldes_theoriques.values()):,} F")
-    st.caption(f"Journée du {date.today().strftime('%d/%m/%Y')} | Ventes auto Dashboard : {sum(today_data['ventes_auto'].values()):,} F")
+    st.caption(f"Journée du {date.today().strftime('%d/%m/%Y')} | Ventes auto Tableau de Bord APGIV : {sum(today_data['ventes_auto'].values()):,} F")
     
     st.divider()
     tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
