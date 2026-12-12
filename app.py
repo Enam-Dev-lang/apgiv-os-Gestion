@@ -1165,36 +1165,42 @@ def _map_methode_caisse(methode_dashboard):
     return "Espèces"
 
 def load_caisse():
-    # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres, plus de json.
+    # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres.
     try:
         ventes = supa_get("ventes") or []
         items = supa_get("ventes_items") or []
     except Exception:
-        return []
+        return {}
 
-    # Groupe les items par vente_id
     by_vente = {}
     for it in items:
-        vid = it.get("vente_id")
-        if vid not in by_vente:
-            by_vente[vid] = []
-        by_vente[vid].append(it)
+        by_vente.setdefault(it.get("vente_id"), []).append(it)
 
-    out = []
+    out = {}
     for v in ventes:
-        vid = v.get("id")
-        its = by_vente.get(vid, [])
-        # Produit : "Organique (B12) x2"
-        noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
-        qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
+        date_full = str(v.get("date_vente",""))[:10] or "Sans date"
+        if date_full not in out:
+            out[date_full] = {"ouverture": {}, "transferts": [], "logs": [], "ventes_auto": {}, "depenses_auto": {}}
+        dd = out[date_full]
+        its = by_vente.get(v.get("id"), [])
         sous_total = sum([float(x.get("sous_total", 0) or 0) for x in its]) if its else float(v.get("total_fcfa", 0) or 0)
         livraison = float(v.get("livraison_fcfa", 0) or 0)
         total = float(v.get("total_fcfa", 0) or 0)
-        # Si total_fcfa est à 0 (anciennes ventes), on le recalcule à partir des items
         if total == 0 and sous_total > 0:
             total = sous_total + livraison
 
-        out.append({
+        # Pour la Compta : par méthode de paiement
+        methode = v.get("paiement") or v.get("mode_paiement") or "Espèces"
+        try:
+            m = _map_methode_caisse(methode, "", "", "")
+        except Exception:
+            m = methode
+        dd["ventes_auto"][m] = dd["ventes_auto"].get(m, 0) + int(total)
+
+        # Pour le Journal : une ligne par vente
+        noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
+        qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
+        dd["logs"].append({
             "Date": str(v.get("date_vente",""))[:16].replace("T"," "),
             "Produit": noms,
             "Qte": qte_tot,
@@ -1202,14 +1208,12 @@ def load_caisse():
             "Livraison": int(livraison),
             "Zone": v.get("zone","") or "",
             "Total": int(total),
-            "Paiement": v.get("paiement","") or v.get("mode_paiement","") or "Espèces",
+            "Paiement": methode,
             "Agent": v.get("vendeur","") or "",
             "Code": v.get("numero_facture","") or "",
             "Lot": ", ".join([str(x.get("lot","-")) for x in its]) if its else "-",
             "Client": v.get("nom_client","") or "",
         })
-    # Plus récentes en bas comme avant, ou tri par date
-    out.sort(key=lambda x: x["Date"])
     return out
 
 
