@@ -2657,7 +2657,52 @@ elif menu == "Comptabilite Centrale":
                         save_caisse(all_data)
                         st.success(f"{mont_t:,}F {de} -> {vers} ({motif_t})")
                         st.rerun()
+            # --- 🔄 Transferts du jour - Modifier / Annuler en cas d'erreur ---
+            st.divider()
+            st.markdown("**🔄 Transferts du jour - Corriger si erreur**")
+            trs = today_data.get("transferts", [])
+            if not trs:
+                st.caption("Aucun transfert aujourd'hui.")
+            else:
+                for idx_t, t in enumerate(trs):
+                    if t.get("annule"):
+                        st.caption(f"❌ ANNULÉ - {t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}")
+                        continue
+                    with st.expander(f"{t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}"):
+                        st.caption(f"Type : {t.get('type','')} | Numéro : {t.get('numero','')} | Bénéficiaire : {t.get('beneficiaire','')}")
+                        with st.form(f"corriger_tr_{idx_t}"):
+                            c1, c2 = st.columns(2)
+                            code_corr_tr = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_tr_{idx_t}")
+                            new_mont_tr = c1.number_input("Montant corrigé", 100, step=100, value=int(t.get("montant", 0)), key=f"mont_tr_{idx_t}")
+                            new_motif_tr = c2.text_input("Motif corrigé", value=t.get("motif", ""), key=f"motif_tr_{idx_t}")
+                            b1, b2 = st.columns(2)
+                            btn_mod_tr = b1.form_submit_button("✏️ Modifier", use_container_width=True)
+                            btn_ann_tr = b2.form_submit_button("❌ Annuler Transfert", use_container_width=True)
+                            if btn_mod_tr:
+                                if not code_corr_tr:
+                                    st.error("Code agent obligatoire")
+                                else:
+                                    ancien_tr = int(t.get("montant", 0))
+                                    t["montant"] = new_mont_tr
+                                    t["motif"] = new_motif_tr
+                                    t["code"] = code_corr_tr
+                                    add_log_caisse(today_data, "MODIFICATION TRANSFERT", t.get("qui",""), new_mont_tr, f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Ancien: {ancien_tr:,} -> Nouveau: {new_mont_tr:,} - {t.get('motif','')}")
+                                    all_data[today_str] = today_data
+                                    save_caisse(all_data)
+                                    st.success("Transfert modifié - tracé dans Journal PDG")
+                                    st.rerun()
+                            if btn_ann_tr:
+                                if not code_corr_tr:
+                                    st.error("Code agent obligatoire")
+                                else:
+                                    t["annule"] = True
+                                    add_log_caisse(today_data, "ANNULATION TRANSFERT", t.get("qui",""), int(t.get("montant",0)), f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Transfert annulé - {t.get('motif','')} - Bénéficiaire: {t.get('beneficiaire','')}")
+                                    all_data[today_str] = today_data
+                                    save_caisse(all_data)
+                                    st.warning("Transfert annulé - gardé dans Journal PDG")
+                                    st.rerun()
 
+            
             st.divider()
             st.subheader("📋 Transferts effectués aujourd'hui")
             if today_data.get("transferts"):
