@@ -2586,15 +2586,16 @@ elif menu == "Comptabilite Centrale":
                     with st.expander(f"✏️ Modifier / ❌ Annuler - {_cr['Code']}"):
                                             st.caption(f"Client : {_cr['Client']} | Total : {_cr['Total']:,} | Avance : {_cr['Avance']:,} | Restant : {_cr['Restant à payer']:,}")
                                             with st.form(f"corriger_credit_{_cr['id']}"):
-                                                code_corr_cr = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_cr_{_cr['id']}")
+                                                qui_corr_cr = st.text_input("Qui corrige ? *", placeholder="Ex: Diane", key=f"qui_cr_{_cr['id']}")
+                                                code_corr_cr = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_cr2_{_cr['id']}")
                                                 new_avance_cr = st.number_input("Avance corrigée", min_value=0, value=int(_cr['Avance']), step=500, key=f"av_cr_{_cr['id']}")
                                                 new_total_cr = st.number_input("Total corrigé", min_value=0, value=int(_cr['Total']), step=500, key=f"tot_cr_{_cr['id']}")
                                                 b_mod_cr, b_ann_cr = st.columns(2)
                                                 btn_mod_cr = b_mod_cr.form_submit_button("✏️ Modifier Crédit", use_container_width=True)
                                                 btn_ann_cr = b_ann_cr.form_submit_button("❌ Annuler Vente", use_container_width=True)
                                                 if btn_mod_cr:
-                                                    if not code_corr_cr:
-                                                        st.error("Code agent obligatoire")
+                                                    if not code_corr_cr or not qui_corr_cr:
+                                                        st.error("Nom + Code agent obligatoires")
                                                     else:
                                                         new_restant_cr = max(0, int(new_total_cr) - int(new_avance_cr))
                                                         new_statut_cr = "Payee" if new_restant_cr == 0 else "Partiel"
@@ -2613,7 +2614,7 @@ elif menu == "Comptabilite Centrale":
                                                             st.warning(f"Vente {_cr['Code']} annulée - Code {code_corr_cr} - Elle ne s'affichera plus dans Crédits en cours")
                                                             st.rerun()
                                                         except Exception as _e_ann:
-                                                            st.error(f"Erreur annulation : {_e_ann}")  
+                                                            st.error(f"Erreur annulation : {_e_ann}")
                 except Exception as _e:
                     st.warning(f"Impossible de charger les crédits : {_e}")                
                     
