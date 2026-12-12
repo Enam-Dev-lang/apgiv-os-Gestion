@@ -121,7 +121,7 @@ def generer_facture_pdf_apgiv(vente, items):
     return _data
 
 def generer_numero_facture():
-    """Numéro auto, séquentiel par jour, jamais répété. Lit le dernier N° dans Supabase."""
+    """Numéro auto, séquentiel par jour, jamais répété. Ignore les anciens numéros heure type 102126."""
     from datetime import datetime
     today_str = datetime.now().strftime("%Y%m%d")
     prefix = f"APGIV-{today_str}-"
@@ -133,8 +133,10 @@ def generer_numero_facture():
             if num.startswith(prefix):
                 try:
                     suffix = num.replace(prefix, "").strip()
-                    # Gère APGIV-20261212-0001 et APGIV-20261212-101500
                     n = int(suffix.split("-")[-1])
+                    # Si n > 9999, c'est un ancien numéro heure 102126, on l'ignore
+                    if n > 9999:
+                        continue
                     if n > max_num:
                         max_num = n
                 except:
@@ -142,7 +144,6 @@ def generer_numero_facture():
         nouveau = max_num + 1
         return f"{prefix}{nouveau:04d}"
     except Exception:
-        # Si Supabase ne répond pas, fallback unique avec heure + microsecondes
         return f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}"
 
 
@@ -836,6 +837,20 @@ def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
         return None
+# FIX NUMERO : Le PDF utilisait 'Code' (APG-001) au lieu de 'numero_facture' (APGIV-...-0001)
+    # On force Code = numero_facture pour tous les appels : Tableau + Historique
+    try:
+        _num = vente.get("numero_facture") or vente.get("N Facture") or vente.get("N° Facture") or vente.get("Code") or ""
+        _num = str(_num).strip()
+        vente = dict(vente)
+        vente["Code"] = _num
+        vente["N Facture"] = _num
+        vente["numero_facture"] = _num
+        # Si Date manque (vente Supabase), on prend date_vente
+        if not vente.get("Date"):
+            vente["Date"] = str(vente.get("date_vente") or vente.get("Date") or "")
+    except Exception:
+        pass
 
     VERT = (6, 41, 20) # #062914
     OR = (200, 160, 64) # #C8A040
@@ -1582,14 +1597,16 @@ if menu == "Tableau de Bord APGIV":
                             nom_client = client_nom if client_nom else "Client comptoir"
                             tel_client = client_tel if client_tel else ""
                             vendeur_v = nom_agent
-                            total = total_vente
-                            avance = total_vente # Paiement direct = tout payé
+                            # NOUVEAU - On recalcule, on ne fait plus confiance à total_vente qui peut être à 0 au moment du clic
+                            total_recalcule = sous_total + frais_liv
+                            total = total_recalcule
+                            avance = total_recalcule
                             restant = 0
                             statut = "Paye"
             
                             vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
                             vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
-                            
+
                             try:
                                 vente_created = supa_insert("ventes", vente_data)
                                 vente_id = None
@@ -1598,15 +1615,38 @@ if menu == "Tableau de Bord APGIV":
                                 elif isinstance(vente_created, dict):
                                     vente_id = vente_created.get("id")
             
+                                # NOUVEAU - Lecture robuste du panier Tableau, plus jamais 0
+                                def _prix(it):
+                                    for k in ["Prix", "Prix U.", "Prix Unitaire", "prix", "prix_unitaire", "prix_unitaire_fcfa", "PU", "prix_u"]:
+                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                            try:
+                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                            except:
+                                                pass
+                                    return 0.0
+
+                                def _total_ligne(it, prix, qte):
+                                    for k in ["Total", "SousTotal", "sous_total", "montant", "total", "Total ligne"]:
+                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                            try:
+                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                            except:
+                                                pass
+                                    return prix * qte
+
+                                def _lot(it):
+                                    for k in ["Lot", "lot", "N Lot", "N° Lot", "numero_lot"]:
+                                        if k in it and it.get(k):
+                                            return str(it.get(k))
+                                    return "-"
+
                                 if vente_id:
                                     for it in st.session_state.panier:
-                                        supa_insert("ventes_items", {
-                                            "vente_id": vente_id,
-                                            "produit_nom": it.get("Produit", it.get("produit_nom", "")),
-                                            "prix_unitaire_fcfa": it.get("Prix", it.get("prix_unitaire", it.get("prix_unitaire_fcfa", 0))),
-                                            "quantite": it.get("Qte", it.get("quantite", 1)),
-                                            "sous_total": it.get("Total", it.get("sous_total", 0))
-                                        })
+                                        qte_v = int(it.get("Qte", it.get("quantite", it.get("Quantite", 1))) or 1)
+                                        prix_v = _prix(it)
+                                        total_v = _total_ligne(it, prix_v, qte_v)
+                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
+
             
                                 st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
             
