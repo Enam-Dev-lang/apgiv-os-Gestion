@@ -163,7 +163,7 @@ def supa_get(table):
     return r.json()
 
 def supa_insert(table, data):
-    r = requests.post(f"{SUPABASE_URL}/{table}", json=data, headers=_supa_headers(), timeout=15)
+    r = requests.post(f"{SUPABASE_URL}/{table}", json=data, headers=_supa_headers(), timeout=8)
     if r.status_code >= 400:
         # Affiche la VRAIE raison de Supabase + les données envoyées
         try:
@@ -1718,10 +1718,11 @@ if menu == "Tableau de Bord APGIV":
                 except Exception:
                     pass
             try:
-                cmd = supa_insert("commandes", {"numero": f"APG-{datetime.now().strftime('%Y%m%d%H%M%S')}", "canal": "siege", "statut": "payee", "sous_total_fcfa": sous_total, "frais_livraison_fcfa": frais_liv, "total_fcfa": total_vente, "adresse": f"{client_nom} - {zone_sel}"})
-                for item in st.session_state.panier:
-                    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix Vente"]})
-                supa_insert("paiements", {"commande_id": cmd["id"], "montant_fcfa": total_vente, "methode": mode_paiement, "reference": f"{code_agent}-{datetime.now().strftime('%H%M%S')}"})
+                #cmd = supa_insert("commandes", {"numero": f"APG-{datetime.now().strftime('%Y%m%d%H%M%S')}", "canal": "siege", "statut": "payee", "sous_total_fcfa": sous_total, "frais_livraison_fcfa": frais_liv, "total_fcfa": total_vente, "adresse": f"{client_nom} - {zone_sel}"})
+                #for item in st.session_state.panier:
+                #    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix Vente"]})
+                #supa_insert("paiements", {"commande_id": cmd["id"], "montant_fcfa": total_vente, "methode": mode_paiement, "reference": f"{code_agent}-{datetime.now().strftime('%H%M%S')}"})
+                pass
             except Exception as e:
                 st.warning(f"Vente sauvée en local, Supabase : {e}")
             st.session_state.panier = []
