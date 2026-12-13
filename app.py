@@ -1310,8 +1310,11 @@ def load_caisse():
             m = _map_methode_caisse(methode, "", "", "")
         except Exception:
             m = methode
+        dd.setdefault("ventes_auto", {})
+        dd.setdefault("ventes_manuelles", [])
+        dd.setdefault("depenses", [])
+        dd.setdefault("logs", [])
         dd["ventes_auto"][m] = dd["ventes_auto"].get(m, 0) + int(total)
-
         # Pour le Journal : une ligne par vente
         noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
         qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
@@ -1376,6 +1379,7 @@ def sync_ventes_auto_caisse():
         _rows = supa_get("ventes") or []
     except Exception:
         _rows = []
+    ventes_auto = {}
     for v in _rows:
         _d = str(v.get("date_vente", "") or "")
         # Convertit 2026-12-11 -> 11/12/2026 pour comparer
@@ -1383,7 +1387,7 @@ def sync_ventes_auto_caisse():
             _d = f"{_d[8:10]}/{_d[5:7]}/{_d[0:4]}"
         if jour == _d:
             m = _map_methode_caisse(v.get("Paiement", v.get("mode_paiement", v.get("methode_paiement", "Espèces"))))
-            ventes_auto[m] += int(v.get("total", v.get("montant_total", 0)) or 0)
+            ventes_auto[m] = ventes_auto.get(m, 0) + int(v.get("total") or v.get("montant_total") or v.get("total_fcfa") or 0)
     today_data["ventes_auto"] = ventes_auto
     all_data[today_str] = today_data
     save_caisse(all_data)
@@ -2546,7 +2550,12 @@ elif menu == "Comptabilite Centrale":
     today_data = get_today_data_caisse(all_data, today_str)
     soldes_theoriques = {}
     for m in METHODS_CAISSE:
-        soldes_theoriques[m] = today_data["ouverture"].get(m, 0) + today_data["ventes_auto"].get(m, 0) + sum([v["montant"] for v in today_data["ventes_manuelles"] if v["methode"] == m]) - sum([d["montant"] for d in today_data["depenses"] if d["methode"] == m]) + sum([t["montant"] if t["vers"] == m else -t["montant"] for t in today_data["transferts"]])
+        _ouv = today_data.get("ouverture") or {}
+        _va = today_data.get("ventes_auto") or {}
+        if not isinstance(_va, dict):
+            _va = {}
+        _vm = today_data.get("ventes_manuelles") or []
+        soldes_theoriques[m] = _ouv.get(m, 0) + _va.get(m, 0) + sum(float(v.get("montant") or v.get("Total") or 0) if isinstance(v, dict) else 0 for v in _vm if isinstance(v, dict) and (v.get("methode") == m or v.get("mode_paiement") == m or v.get("Paiement") == m or True))
         # --- Correctif Transferts : Interne = TOTAL pareil, Externe = TOTAL diminue ---
     for t in today_data.get("transferts", []):
         mont = t.get("montant", 0) or 0
@@ -3199,13 +3208,20 @@ elif menu == "Comptabilite Centrale":
             hist = []
             for dt in dates[:7]:
                 dd = all_data[dt]
-                hist.append({"Date": dt, "Ventes": sum(dd["ventes_auto"].values()), "Dépenses": sum([x["montant"] for x in dd["depenses"]]), "Clôturé": dd["cloture"]})
+            _va2 = dd.get("ventes_auto") or {}
+            _v_auto2 = sum(float(v or 0) for v in _va2.values()) if isinstance(_va2, dict) else float(_va2 or 0)
+            _vm2 = dd.get("ventes_manuelles") or []
+            _v_man2 = sum(float(v.get("montant") or v.get("Total") or v.get("total_fcfa") or 0) if isinstance(v, dict) else float(v or 0) for v in _vm2)
+            _dep2 = dd.get("depenses") or []
+            _d_dep2 = sum(float(x.get("montant") or 0) if isinstance(x, dict) else float(x or 0) for x in _dep2)
+            hist.append({"Date": dt, "Ventes": _v_auto2 + _v_man2, "Dépenses": _d_dep2})
+            pin_view = False
             if hist:
                 st.dataframe(pd.DataFrame(hist), use_container_width=True)
-        else:
-            pin_view = False
-            if pin_view:
-                st.error("PIN incorrect")
+            else:
+                pin_view = False
+                if pin_view:
+                    st.error("PIN incorrect")
             st.info("PIN PDG actuel — même que Compta Privée")
     with tabs[5]:
         if True:
