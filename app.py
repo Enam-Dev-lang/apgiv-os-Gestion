@@ -159,13 +159,30 @@ def _supa_headers():
 
 def supa_get(table):
     r = requests.get(f"{SUPABASE_URL}/{table}?select=*", headers=_supa_headers(), timeout=15)
-    r.raise_for_status()
-    return r.json()
+    if r.status_code >= 400:
+        return []
+    try:
+        return r.json() or []
+    except Exception:
+        return []
+
+def supa_get_where(table, col, val):
+    import urllib.parse as _up
+    _enc = _up.quote(str(val), safe='')
+    r = requests.get(f"{SUPABASE_URL}/{table}?{col}=eq.{_enc}&select=*", headers=_supa_headers(), timeout=15)
+    if r.status_code >= 400:
+        return []
+    try:
+        return r.json() or []
+    except Exception:
+        return []
+
 
 def supa_insert(table, data):
-    r = requests.post(f"{SUPABASE_URL}/{table}", json=data, headers=_supa_headers(), timeout=8)
+    _h = _supa_headers()
+    _h["Prefer"] = "return=representation"
+    r = requests.post(f"{SUPABASE_URL}/{table}?select=*", json=data, headers=_h, timeout=15)
     if r.status_code >= 400:
-        # Affiche la VRAIE raison de Supabase + les données envoyées
         try:
             st.error(f"Supabase {table} : {r.status_code} - {r.text[:1000]}")
         except Exception:
@@ -174,7 +191,6 @@ def supa_insert(table, data):
             st.write("Données envoyées :", data)
         except Exception:
             pass
-        # On ne plante pas, on retourne None pour que l'app continue en local
         return None
     try:
         j = r.json()
@@ -389,10 +405,9 @@ def page_historique_ventes():
     ventes = []
     try:
         _rows = supa_get("ventes") or []
-        _items_rows = supa_get("ventes_items") or []
         _by_vente = {}
-        for _it in _items_rows:
-            _by_vente.setdefault(_it.get("vente_id"), []).append(_it)
+        for _v_tmp in _rows:
+            _by_vente[_v_tmp.get("id")] = supa_get_where("ventes_items", "vente_id", _v_tmp.get("id"))
         _vus = set()
         for _v in _rows:
             _vid = _v.get("id")
