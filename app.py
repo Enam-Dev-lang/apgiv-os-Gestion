@@ -1388,7 +1388,7 @@ def sync_ventes_auto_caisse():
         if jour == _d:
             m = _map_methode_caisse(v.get("Paiement", v.get("mode_paiement", v.get("methode_paiement", "Espèces"))))
             ventes_auto[m] = ventes_auto.get(m, 0) + int(v.get("total") or v.get("montant_total") or v.get("total_fcfa") or 0)
-    today_data("ventes_auto") or {} = ventes_auto
+    today_data["ventes_auto"] = ventes_auto
     all_data[today_str] = today_data
     save_caisse(all_data)
     return today_data
