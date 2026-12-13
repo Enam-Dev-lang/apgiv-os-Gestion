@@ -408,8 +408,9 @@ def page_historique_ventes():
             _liv = float(_v.get("livraison_fcfa", _v.get("livraison", 0)) or 0)
             _sous_calc = sum(l["sous_total"] for l in _lignes)
             _total_db = float(_v.get("total_fcfa", _v.get("total", 0)) or 0)
-            _total = int(_total_db if _total_db != 0 else (_sous_calc + _liv))
-            if _total == 0 and _sous_calc > 0:
+            # FIX LIVRAISON : si livraison_fcfa = 0 mais Total > SousTotal, la livraison = Total - SousTotal
+            if _liv == 0 and _total_db != 0 and _sous_calc != 0 and _total_db > _sous_calc:
+                _liv = _total_db - _sous_calc
                 _total = int(_sous_calc + _liv)
             ventes.append({
                 "id": _vid, "Code": _v.get("numero_facture", ""), "numero_facture": _v.get("numero_facture", ""),
@@ -1730,8 +1731,8 @@ if menu == "Tableau de Bord APGIV":
                             restant = 0
                             statut = "Paye"
             
-                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": 0, "zone": "", "statut": statut}
-                            vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
+                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut}
+                            vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_recalcule, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
 
                             try:
                                 vente_created = supa_insert("ventes", vente_data)
