@@ -1314,7 +1314,7 @@ def load_caisse():
         dd.setdefault("ventes_manuelles", [])
         dd.setdefault("depenses", [])
         dd.setdefault("logs", [])
-        dd["ventes_auto"][m] = dd["ventes_auto"].get(m, 0) + int(total)
+        dd("ventes_auto") or {}[m] = dd("ventes_auto") or {}.get(m, 0) + int(total)
         # Pour le Journal : une ligne par vente
         noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
         qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
@@ -1388,7 +1388,7 @@ def sync_ventes_auto_caisse():
         if jour == _d:
             m = _map_methode_caisse(v.get("Paiement", v.get("mode_paiement", v.get("methode_paiement", "Espèces"))))
             ventes_auto[m] = ventes_auto.get(m, 0) + int(v.get("total") or v.get("montant_total") or v.get("total_fcfa") or 0)
-    today_data["ventes_auto"] = ventes_auto
+    today_data("ventes_auto") or {} = ventes_auto
     all_data[today_str] = today_data
     save_caisse(all_data)
     return today_data
@@ -2664,7 +2664,7 @@ elif menu == "Comptabilite Centrale":
                 if not user_dep or not code_dep or not note:
                     st.error("Nom + Code agent + justification obligatoires")
                 else:
-                    today_data["depenses"].append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
+                    today_data("depenses") or [].append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
                     add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note} - Code: {code_dep}")
                     all_data[today_str] = today_data
                     save_caisse(all_data)
