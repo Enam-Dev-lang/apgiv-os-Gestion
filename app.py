@@ -430,14 +430,24 @@ def page_historique_ventes():
                 _prix = float(_it.get("prix_unitaire_fcfa", 0) or 0)
                 _qte = int(float(_it.get("quantite", 1) or 1))
                 _sous = float(_it.get("sous_total", 0) or 0) or (_prix * _qte)
-                _lignes.append({"Produit": _it.get("produit_nom", ""), "Prix": _prix, "Qte": _qte, "sous_total": int(_sous), "Total": int(_sous), "Lot": _it.get("lot", "-")})
+                _lignes.append({"Produit": _it.get("produit_nom", ""), "Prix": _prix, "Qte": _qte, "sous_total": _sous})
+
+            # FILET FINAL : si ventes_items est vide, on reconstruit depuis ventes elle-même
+            if not _lignes:
+                _prod = _v.get("Produit") or _v.get("produit") or ""
+                _qte2 = int(float(_v.get("Qte") or _v.get("qte") or 1))
+                _sous_v = float(_v.get("SousTotal") or _v.get("sous_total") or 0)
+                if _prod:
+                    _prix2 = int(_sous_v / _qte2) if _qte2 and _sous_v else 0
+                    _lignes = [{"Produit": _prod, "Prix": _prix2, "Qte": _qte2, "sous_total": int(_sous_v)}]
+
             _liv = float(_v.get("livraison_fcfa", _v.get("livraison", 0)) or 0)
             _sous_calc = sum(l["sous_total"] for l in _lignes)
             _total_db = float(_v.get("total_fcfa", _v.get("total", 0)) or 0)
-            # FIX LIVRAISON : si livraison_fcfa = 0 mais Total > SousTotal, la livraison = Total - SousTotal
+            # FIX LIVRAISON
             if _liv == 0 and _total_db != 0 and _sous_calc != 0 and _total_db > _sous_calc:
                 _liv = _total_db - _sous_calc
-                _total = int(_sous_calc + _liv)
+            _total = int(_total_db) if _total_db else int(_sous_calc + _liv)
             ventes.append({
                 "id": _vid, "Code": _v.get("numero_facture", ""), "numero_facture": _v.get("numero_facture", ""),
                 "Client": _v.get("nom_client", "") or "", "Telephone": _v.get("telephone_client", _v.get("telephone", "")) or "",
@@ -3128,9 +3138,18 @@ elif menu == "Comptabilite Centrale":
             dates = sorted(all_data.keys(), reverse=True)
             sel_date = st.selectbox("Date", dates, index=0) if dates else today_str
             d = all_data.get(sel_date, today_data)
-            k1, k2, k3 = st.columns(3)
-            k1.metric("Ventes", f"{sum(d['ventes_auto'].values()) + sum([v['montant'] for v in d['ventes_manuelles']]):,} F")
-            k2.metric("Dépenses", f"{sum([x['montant'] for x in d['depenses']]):,} F")
+            # FIX KeyError : on ne suppose plus que les clés existent
+            _ventes_auto = d.get('ventes_auto') or {}
+            if isinstance(_ventes_auto, dict):
+                _total_auto = sum(float(v or 0) for v in _ventes_auto.values())
+            else:
+                _total_auto = float(_ventes_auto or 0)
+            _manuelles = d.get('ventes_manuelles') or []
+            _total_man = sum(float(v.get('montant') or v.get('Total') or v.get('total_fcfa') or 0) if isinstance(v, dict) else float(v or 0) for v in _manuelles)
+            _depenses = d.get('depenses') or []
+            _total_dep = sum(float(x.get('montant') or 0) if isinstance(x, dict) else float(x or 0) for x in _depenses)
+            k1.metric("Ventes", f"{_total_auto + _total_man:,.0f} F")
+            k2.metric("Dépenses", f"{_total_dep:,.0f} F")
             k3.metric("Opérations", len(d.get('logs', [])))
             
             st.subheader("📄 Dépenses - Liste Continue")
