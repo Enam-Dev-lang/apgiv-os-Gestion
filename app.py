@@ -3148,6 +3148,17 @@ elif menu == "Comptabilite Centrale":
             _total_man = sum(float(v.get('montant') or v.get('Total') or v.get('total_fcfa') or 0) if isinstance(v, dict) else float(v or 0) for v in _manuelles)
             _depenses = d.get('depenses') or []
             _total_dep = sum(float(x.get('montant') or 0) if isinstance(x, dict) else float(x or 0) for x in _depenses)
+            k1, k2, k3 = st.columns(3)
+            # FIX : on définit AVANT d'utiliser, sinon NameError
+            _ventes_auto = d.get('ventes_auto') or {}
+            if isinstance(_ventes_auto, dict):
+                _total_auto = sum(float(v or 0) for v in _ventes_auto.values())
+            else:
+                _total_auto = float(_ventes_auto or 0)
+            _manuelles = d.get('ventes_manuelles') or []
+            _total_man = sum(float(v.get('montant') or v.get('Total') or v.get('total_fcfa') or 0) if isinstance(v, dict) else float(v or 0) for v in _manuelles)
+            _depenses = d.get('depenses') or []
+            _total_dep = sum(float(x.get('montant') or 0) if isinstance(x, dict) else float(x or 0) for x in _depenses)
             k1.metric("Ventes", f"{_total_auto + _total_man:,.0f} F")
             k2.metric("Dépenses", f"{_total_dep:,.0f} F")
             k3.metric("Opérations", len(d.get('logs', [])))
