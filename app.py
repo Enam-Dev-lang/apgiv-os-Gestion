@@ -406,8 +406,19 @@ def page_historique_ventes():
     try:
         _rows = supa_get("ventes") or []
         _by_vente = {}
+        _all_items = supa_get("ventes_items") or []
         for _v_tmp in _rows:
-            _by_vente[_v_tmp.get("id")] = supa_get_where("ventes_items", "vente_id", _v_tmp.get("id"))
+            _vid = str(_v_tmp.get("id"))
+            _items = []
+            try:
+                _items = supa_get_where("ventes_items", "vente_id", _vid) or []
+            except Exception:
+                _items = []
+            if not _items:
+                # Filet : si par vente ça ne marche pas, on filtre dans le tout
+                _items = [it for it in _all_items if str(it.get("vente_id")) == _vid]
+            _by_vente[_v_tmp.get("id")] = _items
+            _by_vente[_vid] = _items
         _vus = set()
         for _v in _rows:
             _vid = _v.get("id")
