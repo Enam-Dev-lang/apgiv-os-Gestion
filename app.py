@@ -1314,7 +1314,7 @@ def load_caisse():
         dd.setdefault("ventes_manuelles", [])
         dd.setdefault("depenses", [])
         dd.setdefault("logs", [])
-        dd["depenses"][m] = dd["depenses"].get(m, 0) + int(total)
+        dd["ventes_auto"][m] = dd["ventes_auto"].get(m, 0) + int(total)
         # Pour le Journal : une ligne par vente
         noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its]) if its else ""
         qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its]) if its else 0
