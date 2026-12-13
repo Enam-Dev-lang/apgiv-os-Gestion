@@ -1874,8 +1874,12 @@ if menu == "Tableau de Bord APGIV":
             st.rerun()
     if st.session_state.ventes:
         st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
-        st.dataframe(pd.DataFrame(st.session_state.ventes), width='stretch', hide_index=True)
-
+        _df_j = pd.DataFrame(st.session_state.ventes)
+        # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
+        if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
+            _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
+        st.dataframe(_df_j, width='stretch', hide_index=True)
+        
 elif menu == "Historique Ventes":
     page_historique_ventes()
 
