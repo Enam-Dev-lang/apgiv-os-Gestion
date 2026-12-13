@@ -258,14 +258,46 @@ def supa_delete(table, id_col, id_val):
 import json
 
 def charger_ventes():
+    # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres / ventes_json.
     try:
-        rows = supa_get("parametres")
-        for r in rows:
-            if r.get("cle") == "ventes_json":
-                return json.loads(r.get("valeur") or "[]")
+        ventes_db = supa_get("ventes") or []
+        items_db = supa_get("ventes_items") or []
     except Exception:
-        pass
-    return []
+        return []
+
+    by_vente = {}
+    for it in items_db:
+        by_vente.setdefault(it.get("vente_id"), []).append(it)
+
+    out = []
+    for v in ventes_db:
+        its = by_vente.get(v.get("id"), [])
+        sous_total = sum([float(x.get("sous_total", 0) or 0) for x in its])
+        livraison = float(v.get("livraison_fcfa", 0) or 0)
+        total = float(v.get("total_fcfa", 0) or 0)
+        if total == 0:
+            total = sous_total + livraison
+        noms = ", ".join([f"{x.get('produit_nom','')} x{x.get('quantite',1)}" for x in its])
+        qte_tot = sum([int(float(x.get("quantite", 0) or 0)) for x in its])
+        out.append({
+            "Date": str(v.get("date_vente",""))[:16].replace("T"," "),
+            "Produit": noms,
+            "Qte": qte_tot,
+            "SousTotal": int(sous_total),
+            "Livraison": int(livraison),
+            "Zone": v.get("zone","") or "",
+            "Total": int(total),
+            "Paiement": v.get("paiement","Espèces") or "Espèces",
+            "Agent": v.get("vendeur","") or "",
+            "Code": v.get("numero_facture","") or "",
+            "Lot": ", ".join([str(x.get("lot","-")) for x in its]) if its else "-",
+            "Client": v.get("nom_client","") or "",
+            "Telephone": v.get("telephone_client","") or "",
+        })
+    out.sort(key=lambda x: x["Date"])
+    return out
+
+
 
 def sauvegarder_ventes():
     try:
