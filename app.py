@@ -2156,6 +2156,35 @@ elif menu == "Codes Agents":
                 st.session_state.agents = [a for a in st.session_state.agents if a["Code"] != a_del["Code"]]
                 st.success(f"{a_del['Nom']} supprimé !")
                 st.rerun()
+                
+            st.divider()   
+            st.markdown("**Créer un nouveau code**")
+            new_type = st.selectbox("Type *", ["Boutique", "MLM"])
+            new_nom = st.text_input("Nouveau Nom Agent / Vendeur")
+            new_code = st.text_input("Code Unique", placeholder="APG-005")
+            new_tel = st.text_input("Téléphone", placeholder="90 12 34 56")
+            if new_type == "Boutique":
+                new_boutique = st.selectbox("Boutique", ["Siège Dékon", "Boutique Agoè", "Boutique Autre"])
+                new_parrain = "Siège"
+                new_niveau = "Vendeur Boutique"
+            else:
+                new_boutique = "Siège Dékon"
+                new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["PDG"])
+                new_niveau = st.selectbox("Niveau", ["Starter", "Distributeur", "Leader"])
+            if st.button("Attribuer Code", width='stretch'):
+                if new_nom and new_code:
+                    if any(a["Code"] == new_code for a in st.session_state.agents):
+                        st.error(f"Code {new_code} déjà utilisé !")
+                    else:
+                        try:
+                            supa_insert("agents", {"nom": new_nom, "code": new_code, "type_agent": new_type, "niveau": new_niveau, "parrain": new_parrain, "telephone": new_tel, "boutique": new_boutique, "commission_fcfa": 0})
+                        except Exception:
+                            supa_insert("agents", {"nom": new_nom, "code": new_code, "niveau": new_niveau, "parrain": new_parrain, "commission_fcfa": 0})
+                        st.session_state.agents = charger_agents_supabase()
+                        st.success(f"{new_type} {new_nom} créé : {new_code} !")
+                        st.rerun()
+                else:
+                    st.error("Nom + Code obligatoires")
     with tab_boutique:
         st.markdown("**Vendeurs Boutique — vente au siège Dékon, ventes directe sans commission MLM**")
         if boutique:
@@ -2184,34 +2213,6 @@ elif menu == "Codes Agents":
         else:
             st.info("Aucun agent MLM pour le moment.")
 
-        st.divider()   
-        st.markdown("**Créer un nouveau code**")
-        new_type = st.selectbox("Type *", ["Boutique", "MLM"])
-        new_nom = st.text_input("Nouveau Nom Agent / Vendeur")
-        new_code = st.text_input("Code Unique", placeholder="APG-005")
-        new_tel = st.text_input("Téléphone", placeholder="90 12 34 56")
-        if new_type == "Boutique":
-            new_boutique = st.selectbox("Boutique", ["Siège Dékon", "Boutique Agoè", "Boutique Autre"])
-            new_parrain = "Siège"
-            new_niveau = "Vendeur Boutique"
-        else:
-            new_boutique = "Siège Dékon"
-            new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["PDG"])
-            new_niveau = st.selectbox("Niveau", ["Starter", "Distributeur", "Leader"])
-        if st.button("Attribuer Code", width='stretch'):
-            if new_nom and new_code:
-                if any(a["Code"] == new_code for a in st.session_state.agents):
-                    st.error(f"Code {new_code} déjà utilisé !")
-                else:
-                    try:
-                        supa_insert("agents", {"nom": new_nom, "code": new_code, "type_agent": new_type, "niveau": new_niveau, "parrain": new_parrain, "telephone": new_tel, "boutique": new_boutique, "commission_fcfa": 0})
-                    except Exception:
-                        supa_insert("agents", {"nom": new_nom, "code": new_code, "niveau": new_niveau, "parrain": new_parrain, "commission_fcfa": 0})
-                    st.session_state.agents = charger_agents_supabase()
-                    st.success(f"{new_type} {new_nom} créé : {new_code} !")
-                    st.rerun()
-            else:
-                st.error("Nom + Code obligatoires")
 
 elif menu == "MLM & Reseau":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">MLM & RESEAU - GESTION COMPLETE</div></div>', unsafe_allow_html=True)
