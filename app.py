@@ -831,7 +831,20 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide")
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", 
+    initial_sidebar_state="expanded",
+    menu_items={}
+)
+st.markdown("""
+<style>
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+header {visibility: hidden;}
+.stDeployButton {display: none;}
+[data-testid="stToolbar"] {display: none;}
+</style>
+""", unsafe_allow_html=True)
+
 
 def get_logo_b64():
     if os.path.exists(LOGO_PATH):
