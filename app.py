@@ -3375,8 +3375,13 @@ elif menu == "Compta Privee":
     # Choix du jour à consulter
     all_caisse = load_caisse()
     dates_dispo = sorted(all_caisse.keys(), reverse=True)
-    if not dates_dispo:
-        st.info("Aucun journal pour le moment.")
+    # Ajoute aujourd'hui même s'il n'y a pas encore de caisse
+    import datetime as _dt
+    _today_str = _dt.date.today().isoformat()
+    if _today_str not in dates_dispo:
+        dates_dispo = [_today_str] + dates_dispo
+        if not dates_dispo:
+            st.info("Aucun journal pour le moment.")
     else:
         date_choisie_journal = st.selectbox("Choisir le jour à consulter :", dates_dispo, key="journal_date_pdg")
         data_jour = all_caisse.get(date_choisie_journal, {})
@@ -3398,15 +3403,25 @@ elif menu == "Compta Privee":
                 "Caisse": l.get("methode", ""),
             })
         # Transferts du jour (au cas où log manquant)
-        # VENTES du jour - C'ETAIT MANQUANT, c'est pour ça que Montant restait à 0
-        for v in data_jour.get("ventes", []):
-            _total_v = v.get("total_fcfa", v.get("total", v.get("montant_total", v.get("montant", 0)))) or 0
+        # VENTES du jour depuis SUPABASE - c'est la vraie source
+        try:
+            _ventes_sup = charger_ventes() or []
+        except Exception:
+            _ventes_sup = []
+        for v in _ventes_sup:
+            _date_v = str(v.get("date_vente", v.get("date", v.get("created_at", ""))))[:10]
+            if _date_v != str(date_choisie_journal):
+                continue
+            _total_v = float(v.get("total_fcfa", v.get("total", v.get("montant_total", 0))) or 0)
+            _heure_v = v.get("heure", v.get("heure_vente", ""))
+            if not _heure_v and v.get("created_at"):
+                _heure_v = str(v.get("created_at"))[11:19]
             journal.append({
-                "Heure": v.get("heure", v.get("heure_vente", "")),
+                "Heure": _heure_v,
                 "Qui": v.get("vendeur", v.get("user", "")),
                 "Action": "VENTE",
                 "Détail": f"{v.get('numero_facture', '')} - {v.get('nom_client', '')} ({v.get('type_client', '')})",
-                "Montant": float(_total_v),
+                "Montant": _total_v,
                 "Caisse": v.get("methode_paiement", v.get("methode", "")),
             })
 
