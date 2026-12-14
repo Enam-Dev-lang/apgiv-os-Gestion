@@ -859,11 +859,11 @@ if not st.session_state.entrer:
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         if os.path.exists(LOGO_PATH):
-            st.image(LOGO_PATH, use_container_width=True)
+            st.image(LOGO_PATH, width="stretch")
         st.markdown("<h2 style='text-align: center;'>APGIV OS GESTION</h2>", unsafe_allow_html=True)
         st.markdown("<p style='text-align: center;'>Gestion & Controle - Acces 100% Securise</p>", unsafe_allow_html=True)
         st.write("")
-        if st.button("ENTRER ➡", use_container_width=True):
+        if st.button("ENTRER ➡", width="stretch"):
             st.session_state.entrer = True
             st.rerun()
     st.stop()
@@ -2156,7 +2156,7 @@ elif menu == "Codes Agents":
                 st.session_state.agents = [a for a in st.session_state.agents if a["Code"] != a_del["Code"]]
                 st.success(f"{a_del['Nom']} supprimé !")
                 st.rerun()
-                
+
             st.divider()   
             st.markdown("**Créer un nouveau code**")
             new_type = st.selectbox("Type *", ["Boutique", "MLM"])
@@ -2528,7 +2528,7 @@ elif menu == "Inventaire":
                     _c1.metric("Produits comptés", len(_df_det))
                     _c2.metric("Ecarts", 0)
                     _c3.metric("Produits", len(_df_det))
-                    st.dataframe(_df_det, use_container_width=True, hide_index=True)
+                    st.dataframe(_df_det, width="stretch", hide_index=True)
                 else:
                     st.info("Aucun détail pour cet inventaire.")
 
@@ -2614,8 +2614,8 @@ elif menu == "Comptabilite Centrale":
                             mod_tmoney = cc1.number_input("TMoney corrigés", 0, step=1000, value=int(_ouv.get('TMoney', 0)))
                             mod_mixx = cc2.number_input("Mixx corrigés", 0, step=1000, value=int(_ouv.get('Mixx', 0)))
                             b_mod, b_ann = st.columns(2)
-                            btn_mod = b_mod.form_submit_button("✏️ Modifier Ouverture", use_container_width=True)
-                            btn_ann = b_ann.form_submit_button("❌ Annuler Ouverture", use_container_width=True)
+                            btn_mod = b_mod.form_submit_button("✏️ Modifier Ouverture", width="stretch")
+                            btn_ann = b_ann.form_submit_button("❌ Annuler Ouverture", width="stretch")
                             if btn_mod:
                                 if not code_corr:
                                     st.error("Code agent obligatoire pour modifier")
@@ -2655,7 +2655,7 @@ elif menu == "Comptabilite Centrale":
                     o_flooz = c2.number_input("Flooz", 0, step=1000)
                     o_tmoney = c1.number_input("TMoney", 0, step=1000)
                     o_mixx = c2.number_input("Mixx", 0, step=1000)
-                    if st.form_submit_button("Valider Ouverture", use_container_width=True):
+                    if st.form_submit_button("Valider Ouverture", width="stretch"):
                         if not user_ouv or not code_ouv:
                             st.error("Nom et Code agent obligatoires")
                         else:
@@ -2707,8 +2707,8 @@ elif menu == "Comptabilite Centrale":
                         new_methode = c2.selectbox("Méthode corrigée", meth_list, index=meth_idx, key=f"meth_{idx}")
                         new_note = c2.text_area("Justification corrigée", value=d.get("note", ""), key=f"note_{idx}")
                         b1, b2 = st.columns(2)
-                        btn_mod_dep = b1.form_submit_button("✏️ Modifier", use_container_width=True)
-                        btn_ann_dep = b2.form_submit_button("❌ Annuler Dépense", use_container_width=True)
+                        btn_mod_dep = b1.form_submit_button("✏️ Modifier", width="stretch")
+                        btn_ann_dep = b2.form_submit_button("❌ Annuler Dépense", width="stretch")
                         if btn_mod_dep:
                             if not code_corr_dep:
                                 st.error("Code agent obligatoire")
@@ -2807,7 +2807,7 @@ elif menu == "Comptabilite Centrale":
                 st.session_state.panier_vente.append({"produit_nom": prod_choisi, "prix_unitaire": prix_vente, "quantite": qte, "sous_total": prix_vente * qte})
                 st.rerun()
             if st.session_state.panier_vente:
-                st.dataframe(pd.DataFrame(st.session_state.panier_vente), use_container_width=True)
+                st.dataframe(pd.DataFrame(st.session_state.panier_vente), width="stretch")
                 if st.button("Vider panier", key="vider_panier"):
                     st.session_state.panier_vente = []
                     st.rerun()
@@ -2887,7 +2887,7 @@ elif menu == "Comptabilite Centrale":
                     if not _credits:
                         st.success("✅ Aucun crédit en cours. Toutes les factures sont soldées.")
                     else:
-                        st.dataframe(_credits, use_container_width=True, hide_index=True)
+                        st.dataframe(_credits, width="stretch", hide_index=True)
                         st.write(f"**Total à récupérer : {sum(c['Restant à payer'] for c in _credits)} F CFA | {len(_credits)} crédit(s) en cours**")
                         for _cr in _credits:
                             c1, c2, c3 = st.columns([3, 1, 1])
@@ -2933,8 +2933,8 @@ elif menu == "Comptabilite Centrale":
                             new_avance_cr2 = st.number_input("Avance corrigée", min_value=0, value=int(float(_cr2.get('avance_fcfa',0) or 0)), step=500)
                             new_total_cr2 = st.number_input("Total corrigé", min_value=0, value=int(float(_cr2.get('total_fcfa',0) or 0)), step=500)
                             b_mod2, b_ann2 = st.columns(2)
-                            btn_mod2 = b_mod2.form_submit_button("✏️ Modifier Crédit", use_container_width=True)
-                            btn_ann2 = b_ann2.form_submit_button("❌ Annuler Vente", use_container_width=True)
+                            btn_mod2 = b_mod2.form_submit_button("✏️ Modifier Crédit", width="stretch")
+                            btn_ann2 = b_ann2.form_submit_button("❌ Annuler Vente", width="stretch")
                             if btn_mod2:
                                 if not qui_corr_cr2 or not code_corr_cr2:
                                     st.error("Nom + Code agent obligatoires")
@@ -3044,8 +3044,8 @@ elif menu == "Comptabilite Centrale":
                             new_mont_tr = c1.number_input("Montant corrigé", 100, step=100, value=int(t.get("montant", 0)), key=f"mont_tr_{idx_t}")
                             new_motif_tr = c2.text_input("Motif corrigé", value=t.get("motif", ""), key=f"motif_tr_{idx_t}")
                             b1, b2 = st.columns(2)
-                            btn_mod_tr = b1.form_submit_button("✏️ Modifier", use_container_width=True)
-                            btn_ann_tr = b2.form_submit_button("❌ Annuler Transfert", use_container_width=True)
+                            btn_mod_tr = b1.form_submit_button("✏️ Modifier", width="stretch")
+                            btn_ann_tr = b2.form_submit_button("❌ Annuler Transfert", width="stretch")
                             if btn_mod_tr:
                                 if not code_corr_tr:
                                     st.error("Code agent obligatoire")
@@ -3082,7 +3082,7 @@ elif menu == "Comptabilite Centrale":
                         df_t[col] = ""
                 df_t = df_t[["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]]
                 df_t.columns = ["Date","Heure","Type","Qui","Code","Numéro","De","Vers","Bénéficiaire","Motif","Montant"]
-                st.dataframe(df_t, use_container_width=True, hide_index=True)
+                st.dataframe(df_t, width="stretch", hide_index=True)
                 st.caption(f"Total transféré aujourd'hui : {sum([t.get('montant',0) for t in today_data['transferts']]):,} F")
             else:
                 st.info("Aucun transfert aujourd'hui.")
@@ -3108,7 +3108,7 @@ elif menu == "Comptabilite Centrale":
                 st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
                 user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
                 code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
-                if st.button("Rouvrir la Caisse", use_container_width=True, key="btn_reouvrir_clot2"):
+                if st.button("Rouvrir la Caisse", width="stretch", key="btn_reouvrir_clot2"):
                     if not user_re.strip():
                         st.error("Nom obligatoire")
                     elif not code_re.strip():
@@ -3134,7 +3134,7 @@ elif menu == "Comptabilite Centrale":
                     reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
                     reel_tmoney = c1.number_input("Réel TMoney", 0, step=500)
                     reel_mixx = c2.number_input("Réel Mixx", 0, step=500)
-                    if st.form_submit_button("Clôturer", use_container_width=True):
+                    if st.form_submit_button("Clôturer", width="stretch"):
                         if not user_clot.strip():
                             st.error("Nom obligatoire")
                         elif not code_vendeur.strip():
@@ -3211,7 +3211,7 @@ elif menu == "Comptabilite Centrale":
             if not _liste_dep:
                 st.warning(f"Aucune dépense pour : {_choix_dep} - {len(_liste_dep)} ligne(s)")
             else:
-                st.dataframe(_liste_dep, use_container_width=True)
+                st.dataframe(_liste_dep, width="stretch")
                 st.success(f"Total : {sum(float(x.get('Montant', 0) or 0) for x in _liste_dep):,.0f} F CFA - {len(_liste_dep)} dépense(s)")
                 _pdf_dep = generer_pdf_depenses(_liste_dep, titre_periode="LISTE DES DEPENSES", periode_texte=_choix_dep)
                 if _pdf_dep:
@@ -3220,7 +3220,7 @@ elif menu == "Comptabilite Centrale":
 
 
             if d.get('logs'):
-                st.dataframe(pd.DataFrame(d['logs']), use_container_width=True)
+                st.dataframe(pd.DataFrame(d['logs']), width="stretch")
             hist = []
             for dt in dates[:7]:
                 dd = all_data[dt]
@@ -3233,7 +3233,7 @@ elif menu == "Comptabilite Centrale":
             hist.append({"Date": dt, "Ventes": _v_auto2 + _v_man2, "Dépenses": _d_dep2})
             pin_view = False
             if hist:
-                st.dataframe(pd.DataFrame(hist), use_container_width=True)
+                st.dataframe(pd.DataFrame(hist), width="stretch")
             else:
                 pin_view = False
                 if pin_view:
@@ -3263,10 +3263,10 @@ elif menu == "Comptabilite Centrale":
                 st.metric("Solde théorique", f"{stats_rapport['solde_theorique']:,} F")
             st.caption(f"Période : {stats_rapport['libelle']} | Jours avec activité : {stats_rapport['nb_jours']} | Jours clôturés : {stats_rapport['nb_clotures']} | Opérations : {len(stats_rapport['ops'])}")
             if stats_rapport['lignes_jours']:
-                st.dataframe(pd.DataFrame(stats_rapport['lignes_jours']), use_container_width=True, hide_index=True)
+                st.dataframe(pd.DataFrame(stats_rapport['lignes_jours']), width="stretch", hide_index=True)
             else:
                 st.info("Aucune activité enregistrée pour cette période dans la Caisse.")
-            if st.button("📄 Générer le Rapport PDF PDG", type="primary", use_container_width=True, key="btn_gen_rapport"):
+            if st.button("📄 Générer le Rapport PDF PDG", type="primary", width="stretch", key="btn_gen_rapport"):
                 chemin_pdf = generer_rapport_pdf_caisse(type_rapport, ref_date_rapport, stats_rapport, auteur_rapport)
                 if chemin_pdf:
                     st.session_state["dernier_rapport_pdf"] = chemin_pdf
@@ -3280,13 +3280,13 @@ elif menu == "Comptabilite Centrale":
                 t_rap = st.session_state.get("dernier_type_rapport", type_rapport)
                 nom_fichier = f"Rapport_{t_rap}_{s_rap['libelle'].replace('/','-')}_APGIV.pdf"
                 with open(st.session_state["dernier_rapport_pdf"], "rb") as f:
-                    st.download_button("📥 Télécharger le Rapport PDF PDG", data=f, file_name=nom_fichier, mime="application/pdf", use_container_width=True)
+                    st.download_button("📥 Télécharger le Rapport PDF PDG", data=f, file_name=nom_fichier, mime="application/pdf", width="stretch")
                 msg_wa = f"Bonjour PDG - Rapport {t_rap} APGIV - Comptabilite Centrale - Periode : {s_rap['libelle']} - Ventes : {s_rap['total_ventes']:,} F - Depenses : {s_rap['total_depenses']:,} F - Solde theorique : {s_rap['solde_theorique']:,} F - Benefice estime 42% : {s_rap['benefice_estime']:,} F - Jours actifs : {s_rap['nb_jours']} - Jours clotures : {s_rap['nb_clotures']} - PDF complet en piece jointe. L'Excellence au Naturel - APGIV"
                 st.text_area("Message WhatsApp prêt à copier", value=msg_wa, height=110, key="msg_wa_rapport")
                 tel_p = nettoyer_numero_tel(st.session_state.get("tel_PDG", ""))
                 if tel_p:
                     wa_rap = f"https://wa.me/{tel_p}?text={urllib.parse.quote(msg_wa)}"
-                    st.link_button(f"📱 Ouvrir WhatsApp du PDG ({st.session_state.get('tel_PDG','')}) + coller le message", wa_rap, use_container_width=True)
+                    st.link_button(f"📱 Ouvrir WhatsApp du PDG ({st.session_state.get('tel_PDG','')}) + coller le message", wa_rap, width="stretch")
                 else:
                     st.warning("Entre le numéro WhatsApp du PDG ci-dessus pour activer le bouton WhatsApp.")
 
@@ -3438,7 +3438,7 @@ elif menu == "Compta Privee":
         if journal:
             import pandas as pd
             df_journal = pd.DataFrame(journal)
-            st.dataframe(df_journal, use_container_width=True, hide_index=True)
+            st.dataframe(df_journal, width="stretch", hide_index=True)
             st.caption(f"Total lignes archivées ce jour : {len(df_journal)} | Total montants tracés : {sum([j.get('Montant',0) or 0 for j in journal]):,} F")
             # PDF téléchargeable
             try:
