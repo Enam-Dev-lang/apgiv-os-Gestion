@@ -3394,15 +3394,27 @@ elif menu == "Compta Privee":
                 "Qui": l.get("user", ""),
                 "Action": l.get("action", ""),
                 "Détail": l.get("note", "") or l.get("methode", ""),
-                "Montant": l.get("montant", 0),
+                "Montant": float(l.get("montant", l.get("montant_fcfa", l.get("total_fcfa", l.get("total", 0)))) or 0),
                 "Caisse": l.get("methode", ""),
             })
         # Transferts du jour (au cas où log manquant)
+        # VENTES du jour - C'ETAIT MANQUANT, c'est pour ça que Montant restait à 0
+        for v in data_jour.get("ventes", []):
+            _total_v = v.get("total_fcfa", v.get("total", v.get("montant_total", v.get("montant", 0)))) or 0
+            journal.append({
+                "Heure": v.get("heure", v.get("heure_vente", "")),
+                "Qui": v.get("vendeur", v.get("user", "")),
+                "Action": "VENTE",
+                "Détail": f"{v.get('numero_facture', '')} - {v.get('nom_client', '')} ({v.get('type_client', '')})",
+                "Montant": float(_total_v),
+                "Caisse": v.get("methode_paiement", v.get("methode", "")),
+            })
+
         for t in data_jour.get("transferts", []):
             journal.append({"Heure": t.get("heure", ""), "Qui": t.get("qui", ""), "Action": f"TRANSFERT {t.get('type','')}", "Détail": f"{t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')} - {t.get('beneficiaire','')} - Code: {t.get('code','')} - N°: {t.get('numero','')}", "Montant": t.get("montant", 0), "Caisse": t.get("de", "")})
         # Dépenses du jour
         for d in data_jour.get("depenses", []):
-            journal.append({"Heure": d.get("heure", ""), "Qui": d.get("qui", d.get("user","")), "Action": "DEPENSE", "Détail": f"{d.get('motif','')} - {d.get('note','')}", "Montant": d.get("montant", 0), "Caisse": d.get("methode", d.get("caisse",""))})
+            journal.append({"Heure": d.get("heure", ""), "Qui": d.get("qui", d.get("user","")), "Action": "DEPENSE", "Détail": f"{d.get('motif','')} - {d.get('note','')}", "Montant": float(d.get("montant", d.get("montant_fcfa", 0)) or 0), "Caisse": d.get("methode", d.get("caisse",""))})
 
         journal = sorted(journal, key=lambda x: str(x.get("Heure", "")))
         if journal:
