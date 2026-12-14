@@ -1345,22 +1345,56 @@ def load_caisse():
             "Lot": ", ".join([str(x.get("lot","-")) for x in its]) if its else "-",
             "Client": v.get("nom_client","") or "",
         })
+          # --- MERGE : on relit l'ouverture / transferts / clôture sauvées dans parametres ---
+    try:
+        rows = supa_get("parametres") or []
+        _saved_txt = ""
+        for r in rows:
+            if r.get("cle") == "caisse_json":
+                _saved_txt = r.get("valeur") or ""
+                break
+        if _saved_txt:
+            _saved = json.loads(_saved_txt)
+            for _date, _d in _saved.items():
+                if not isinstance(_d, dict):
+                    continue
+                # Si la date n'existe pas dans les ventes, on la crée
+                if _date not in out:
+                    out[_date] = _d
+                else:
+                    # Sinon on garde les ventes_auto / logs venant de Supabase ventes,
+                    # mais on restaure ouverture / transferts / clôture / logs caisse
+                    for _k in ["ouverture", "ouverture_par", "ouverture_code", "heure_ouverture",
+                               "heure_cloture", "cloture", "transferts", "depenses", "ventes_manuelles"]:
+                        if _k in _d:
+                            out[_date][_k] = _d[_k]
+                    # Les logs caisse (OUVERTURE / CLOTURE / TRANSFERT) on les garde, pas ceux des ventes
+                    # On ne touche pas à ventes_auto qui vient de ventes
+                    if _d.get("logs") and isinstance(_d.get("logs"), list):
+                        # On garde les logs caisse qui ne sont pas déjà dans les logs ventes
+                        for _lg in _d["logs"]:
+                            if _lg not in out[_date]["logs"]:
+                                out[_date]["logs"].append(_lg)
+    except Exception:
+        pass
+
+    return out
     return out
 
 
 def save_caisse(data):
-    # 1. Sauvegarde dans Supabase (c'est celle qui survit au F5 / redémarrage)
+    # 1. Supabase - 1 seul appel, pas de supa_get avant
     try:
         txt = json.dumps(data, default=str)
-        rows = supa_get("parametres")
-        existe = any(r.get("cle") == "caisse_json" for r in rows)
-        if existe:
+        try:
             supa_update("parametres", "cle", "caisse_json", {"valeur": txt})
-        else:
+        except Exception:
             supa_insert("parametres", {"cle": "caisse_json", "valeur": txt})
     except Exception as e:
-        st.warning(f"Caisse non sauvée Supabase : {e}")
-    # 2. Sauvegarde aussi en local, en backup
+        # On ne fait PAS st.warning ici, sinon le rerun l'efface
+        # On le garde pour l'afficher après
+        st.session_state["erreur_caisse"] = f"Caisse non sauvée Supabase : {e}"
+    # 2. Local, en backup
     try:
         with open(CAISSE_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -2647,6 +2681,12 @@ elif menu == "Comptabilite Centrale":
 
 
         else:
+            if st.session_state.get("msg_ouverture"):
+                st.success(st.session_state["msg_ouverture"])
+                del st.session_state["msg_ouverture"]
+            if st.session_state.get("erreur_caisse"):
+                st.error(st.session_state["erreur_caisse"])
+                del st.session_state["erreur_caisse"]
             with st.form("ouverture"):
                     c1, c2 = st.columns(2)
                     user_ouv = c1.text_input("Qui ouvre ? *", placeholder="Ex: Diane")
@@ -2659,14 +2699,19 @@ elif menu == "Comptabilite Centrale":
                         if not user_ouv or not code_ouv:
                             st.error("Nom et Code agent obligatoires")
                         else:
-                            today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
-                            today_data["ouverture_par"] = user_ouv
-                            today_data["ouverture_code"] = code_ouv
-                            today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
-                            add_log_caisse(today_data, "OUVERTURE", user_ouv, sum([o_espece, o_flooz, o_tmoney, o_mixx]), "", f"Code: {code_ouv}")
-                            all_data[today_str] = today_data
-                            save_caisse(all_data)
-                            st.rerun()
+                            try:
+                                _total_ouv = o_espece + o_flooz + o_tmoney + o_mixx
+                                today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
+                                today_data["ouverture_par"] = user_ouv
+                                today_data["ouverture_code"] = code_ouv
+                                today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
+                                add_log_caisse(today_data, "OUVERTURE", user_ouv, _total_ouv)
+                                all_data[today_str] = today_data
+                                save_caisse(all_data)
+                                st.session_state["msg_ouverture"] = f"Caisse ouverte par {user_ouv} ({code_ouv}) - {_total_ouv} F"
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"Erreur ouverture : {e}")
     with tabs[1]:
         st.markdown("**Sortie**")
         with st.form("depense"):
