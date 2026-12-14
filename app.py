@@ -316,7 +316,7 @@ def charger_ventes():
             "Client": v.get("nom_client","") or "",
             "Telephone": v.get("telephone_client","") or "",
         })
-    out.sort(key=lambda x: x["Date"])
+    out.sort(key=lambda x: x["Date"], reverse=True)
     return out
 
 
@@ -460,8 +460,10 @@ def page_historique_ventes():
                 "Annulee_par": _v.get("annulee_par", "") or "", "Total_avant_annulation": _v.get("total_avant_annulation", "") or "",
                 "Lignes": _lignes,
             })
-    except Exception:
-        ventes = st.session_state.get("ventes", [])
+    except Exception as e:
+        st.error(f"Impossible de charger l'Historique depuis Supabase : {e}")
+        return
+
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
@@ -2880,6 +2882,9 @@ elif menu == "Comptabilite Centrale":
                                 vente_id = vente_created[0].get("id")
                             elif isinstance(vente_created, dict):
                                 vente_id = vente_created.get("id")
+                            if not vente_id:
+                                st.error("❌ Vente NON sauvée dans Supabase. Regarde l'erreur rouge juste au-dessus, elle dit quelle colonne pose problème.")
+                                st.stop()
 
                             if vente_id:
                                 for it in st.session_state.panier_vente:
