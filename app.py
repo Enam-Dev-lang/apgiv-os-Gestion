@@ -2162,17 +2162,17 @@ elif menu == "Codes Agents":
             st.dataframe(pd.DataFrame(boutique_aff), width='stretch', hide_index=True)
         else:
             st.info("Aucun vendeur boutique pour le moment.")
-    st.divider()
-    if st.session_state.ventes:
-        df_v = pd.DataFrame(st.session_state.ventes)
-        # Seulement les vendeurs Boutique, pas les MLM
-        _noms_boutique = [a.get("Nom") for a in boutique] + [a.get("Code") for a in boutique] + [f"{a.get('NOM')} ({a.get('Code')})" for a in boutique]
-        df_v = df_v[df_v["Agent"].isin(_noms_boutique)]
-        best = df_v.groupby("Agent")["Total"].sum().sort_values(ascending=False)
-        st.markdown("**Performance par vendeur**")
-        st.bar_chart(best, width='stretch')
-    else:
-        st.info("Aucune vente pour le graphique.")
+        st.divider()
+        if st.session_state.ventes:
+            df_v = pd.DataFrame(st.session_state.ventes)
+            # Seulement les vendeurs Boutique, pas les MLM
+            _noms_boutique = [a.get("Nom") for a in boutique] + [a.get("Code") for a in boutique] + [f"{a.get('NOM')} ({a.get('Code')})" for a in boutique]
+            df_v = df_v[df_v["Agent"].isin(_noms_boutique)]
+            best = df_v.groupby("Agent")["Total"].sum().sort_values(ascending=False)
+            st.markdown("**Performance par vendeur**")
+            st.bar_chart(best, width='stretch')
+        else:
+            st.info("Aucune vente pour le graphique.")
     with tab_mlm:
         st.markdown("**Agents MLM — réseau, parrainage, niveau Starter / Distributeur / Leader**")
         if mlm:
