@@ -1808,7 +1808,7 @@ if menu == "Tableau de Bord APGIV":
             client_nom = c_ex["Nom"]
             client_tel = st.text_input("Téléphone Client *", value=c_ex.get("Telephone",""))
             st.caption(f"Quartier : {c_ex.get('Quartier','')} - {c_ex.get('Ville','')}")
-            sous_total = sum(float(item.get("Prix Vente") or item.get("Prix Unitaire") or 0) * int(item.get("Qte", 1)) for item in st.session_state.panier) if st.session_state.panier else 0
+        sous_total = sum(float(item.get("Prix Vente") or item.get("Prix Unitaire") or 0) * int(item.get("Qte", 1)) for item in st.session_state.panier) if st.session_state.panier else 0
         _zone_liv = globals().get("zone_sel", "Peripherie de Lome")
         frais_liv, msg_liv = calculer_livraison(zone_sel, sous_total, st.session_state.zones)
         total_vente = sous_total + frais_liv
