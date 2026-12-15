@@ -1785,13 +1785,15 @@ if menu == "Tableau de Bord APGIV":
             st.error(f"Stock insuffisant ! Il ne reste que {prod_info['Stock']} pour {produit_sel}")
         mode_paiement = st.selectbox("Mode Paiement *", ["Espèces", "Mixx by Yas", "Flooz"])
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
-        type_vente = st.segmented_control("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], default="Détail - Prix Unitaire")
-        prix_vente = prod_info["Prix Unitaire"] if "Détail" in type_vente else prod_info["Prix Gros"]
+        type_vente = st.segmented_control("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], default="Détail - Prix Unitaire", key="type_vente_creation")
+        _prix_detail = float(prod_info.get("Prix Unitaire") or prod_info.get("prix_unitaire") or 0)
+        _prix_gros = float(prod_info.get("Prix Gros") or prod_info.get("prix_gros") or _prix_detail)
+        prix_vente = _prix_detail if "Détail" in str(type_vente) else _prix_gros
         if st.button("➕ Ajouter au panier", width='stretch'):
             if quantite > prod_info["Stock"]:
                 st.error("Stock insuffisant")
             else:
-                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prod_info["Prix Unitaire"], "Prix Gros": prod_info["Prix Gros"], "Prix Vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
+                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prix_vente, "Prix Gros": prod_info["Prix Gros"], "prix_vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
                 st.success(f"{produit_sel} x{quantite} ajouté au panier")
                 st.rerun()
     with col2:
@@ -1806,7 +1808,7 @@ if menu == "Tableau de Bord APGIV":
             client_nom = c_ex["Nom"]
             client_tel = st.text_input("Téléphone Client *", value=c_ex.get("Telephone",""))
             st.caption(f"Quartier : {c_ex.get('Quartier','')} - {c_ex.get('Ville','')}")
-        sous_total = sum(item.get("Prix Vente", item.get("Prix Unitaire", 0)) * item["Qte"] for item in st.session_state.panier) if st.session_state.panier else 0
+            sous_total = sum(float(item.get("Prix Vente") or item.get("Prix Unitaire") or 0) * int(item.get("Qte", 1)) for item in st.session_state.panier) if st.session_state.panier else 0
         frais_liv, msg_liv = calculer_livraison(zone_sel, sous_total, st.session_state.zones)
         total_vente = sous_total + frais_liv
         st.markdown(f"<div style='background:white; border:2.5px solid {VERT}; border-radius:14px; padding:16px; text-align:center'><p style='margin:0; font-size:11px; font-weight:700'>TOTAL A PAYER</p><p style='margin:0; font-size:30px; font-weight:900; color:{VERT_FONCE}'>{total_vente} F</p><p style='margin:0; font-size:11px; color:#667085'>Produits : {sous_total} F + Livraison : {frais_liv} F</p><p style='margin:4px 0 0 0; font-size:11px; color:{VERT}; font-weight:700'>{msg_liv}</p></div>", unsafe_allow_html=True)
