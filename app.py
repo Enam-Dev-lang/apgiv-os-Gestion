@@ -603,15 +603,33 @@ def page_historique_ventes():
                             st.stop()
                     if prod_info and choix_prod != "-- Choisir --":
                         _trouve = False
+                        # --- Type pour LE produit qu'on ajoute maintenant dans la modification ---
+                        type_vente_ajout = st.segmented_control(
+                            "Type de Vente - pour ce produit ajouté",
+                            ["Détail - Prix Unitaire", "Gros - Prix Gros"],
+                            default="Détail - Prix Unitaire",
+                            key=f"type_ajout_{vente.get('id')}"
+                        )
+
                         for nl in nouvelles_lignes:
                             if nl.get("Produit") == choix_prod:
-                                nl["Qte"] = int(nl.get("Qte", 0)) + int(qte_ajout)
-                                nl["sous_total"] = int(nl["Qte"] * float(nl.get("Prix", 0) or 0))
+                                # Règle 1 : on garde le Prix déjà dans la ligne, on ne le recalcule pas
+                                _nouvelle_qte = int(nl.get("Qte", 0)) + int(qte_ajout)
+                                _prix_existant = float(nl.get("Prix", 0) or 0)
+                                nl["Qte"] = _nouvelle_qte
+                                nl["sous_total"] = int(_nouvelle_qte * _prix_existant)
                                 nl["Total"] = nl["sous_total"]
                                 _trouve = True
+
                         if not _trouve:
-                            _pa = float(prod_info.get("Prix Unitaire", 0) or 0)
-                            nouvelles_lignes.append({"Produit": choix_prod, "Qte": int(qte_ajout), "Prix": _pa, "Lot": prod_info.get("Lot", "-"), "sous_total": int(qte_ajout * _pa), "Total": int(qte_ajout * _pa)})
+                            # Règle 2 : nouveau produit -> on prend le Type choisi juste au-dessus
+                            if "Gros" in str(type_vente_ajout):
+                                _pa = float(prod_info.get("Prix Gros") or prod_info.get("Prix Unitaire") or 0)
+                            else:
+                                _pa = float(prod_info.get("Prix Unitaire", 0) or 0)
+                            _q = int(qte_ajout)
+                            nouvelles_lignes.append({"Produit": choix_prod, "Qte": _q, "Prix": _pa, "Lot": prod_info.get("Lot", "-"), "sous_total": int(_q * _pa), "Total": int(_q * _pa)})
+
                     for li in lignes:
                         for p in st.session_state.get("produits", []):
                             if (p.get("Produit") or p.get("nom")) == li.get("Produit"):
@@ -636,6 +654,8 @@ def page_historique_ventes():
                             supa_insert("ventes_items", {"vente_id": vente.get("id"), "produit_nom": nl.get("Produit", ""), "quantite": int(nl.get("Qte", 1)), "prix_unitaire_fcfa": float(nl.get("Prix", 0) or 0), "sous_total": int(nl.get("sous_total", 0) or 0), "lot": nl.get("Lot", "-")})
                     except Exception as e:
                         st.warning(f"Update ventes_items : {e}")
+                        st.cache_data.clear()
+                        st.rerun()
                     if "sauvegarder_produits" in globals():
                         try:
                             sauvegarder_produits()
