@@ -1118,13 +1118,13 @@ def generer_facture_pdf(vente):
 
     pdf.set_font("Arial", '', 10)
     pdf.set_text_color(0, 0, 0)
-    lignes = vente.get("Lignes", [{"Produit": vente.get('Produit',''), "Qte": vente.get('Qte',1), "Prix": vente.get('Prix', vente.get('Prix Unitaire', 0))}])
+    lignes = vente.get("Ligues", [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte", 1), "Prix": vente.get("Prix Vente", vente.get("Prix", vente.get("Prix Unitaire", 0)))}])
     for i, li in enumerate(lignes):
         if i % 2 == 0:
             pdf.set_fill_color(255, 255, 255)
         else:
             pdf.set_fill_color(*OR_CLAIR)
-        prix = li.get('Prix', li.get('Prix Unitaire', li.get('Prix', 0)))
+        prix = li.get("Prix Vente", li.get("Prix", li.get("Prix Unitaire", 0)))
         total_ligne = prix * li.get('Qte', 1)
         pdf.set_x(12)
         pdf.cell(62, 10, f" {str(li.get('Produit',''))[:28]}", 1, 0, 'L', True)
@@ -1789,11 +1789,12 @@ if menu == "Tableau de Bord APGIV":
         _prix_detail = float(prod_info.get("Prix Unitaire") or prod_info.get("prix_unitaire") or 0)
         _prix_gros = float(prod_info.get("Prix Gros") or prod_info.get("prix_gros") or _prix_detail)
         prix_vente = _prix_detail if "Détail" in str(type_vente) else _prix_gros
+        st.text_input("Prix Appliqué (auto)", value=f"{prix_vente:.0f}F", disabled=True)
         if st.button("➕ Ajouter au panier", width='stretch'):
             if quantite > prod_info["Stock"]:
                 st.error("Stock insuffisant")
             else:
-                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prix_vente, "Prix Gros": prod_info["Prix Gros"], "prix_vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
+                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prod_info["Prix Unitaire"], "Prix Gros": prod_info["Prix Gros"], "prix_vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
                 st.success(f"{produit_sel} x{quantite} ajouté au panier")
                 st.rerun()
     with col2:
@@ -1965,7 +1966,14 @@ if menu == "Tableau de Bord APGIV":
             st.link_button(f"📱 Envoyer Facture - {v['Telephone']}", wa_link, width='stretch')
     if st.session_state.panier:
         st.markdown("### 🛒 Panier du client")
-        st.dataframe(pd.DataFrame(st.session_state.panier), width='stretch', hide_index=True)
+        df_panier = pd.DataFrame([{
+        "Produit": i.get("Produit"),
+        "Type": i.get("Type"),
+        "Prix Appliqué": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0),
+        "Qte": int(i.get("Qte", 1)),
+        "Sous-total": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0) * int(i.get("Qte", 1))
+        } for i in st.session_state.panier])
+        st.dataframe(df_panier, use_container_width=True, hide_index=True)
         if st.button("🗑 Vider le panier"):
             st.session_state.panier = []
             st.rerun()
