@@ -1808,9 +1808,8 @@ if menu == "Tableau de Bord APGIV":
             client_nom = c_ex["Nom"]
             client_tel = st.text_input("Téléphone Client *", value=c_ex.get("Telephone",""))
             st.caption(f"Quartier : {c_ex.get('Quartier','')} - {c_ex.get('Ville','')}")
-            if 'zone_sel' not in locals():
-                zone_sel = "Peripherie de Lome"
             sous_total = sum(float(item.get("Prix Vente") or item.get("Prix Unitaire") or 0) * int(item.get("Qte", 1)) for item in st.session_state.panier) if st.session_state.panier else 0
+        _zone_liv = globals().get("zone_sel", "Peripherie de Lome")
         frais_liv, msg_liv = calculer_livraison(zone_sel, sous_total, st.session_state.zones)
         total_vente = sous_total + frais_liv
         st.markdown(f"<div style='background:white; border:2.5px solid {VERT}; border-radius:14px; padding:16px; text-align:center'><p style='margin:0; font-size:11px; font-weight:700'>TOTAL A PAYER</p><p style='margin:0; font-size:30px; font-weight:900; color:{VERT_FONCE}'>{total_vente} F</p><p style='margin:0; font-size:11px; color:#667085'>Produits : {sous_total} F + Livraison : {frais_liv} F</p><p style='margin:4px 0 0 0; font-size:11px; color:{VERT}; font-weight:700'>{msg_liv}</p></div>", unsafe_allow_html=True)
