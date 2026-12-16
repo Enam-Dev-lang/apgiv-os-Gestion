@@ -1792,6 +1792,11 @@ if menu == "Tableau de Bord APGIV":
             else:
                 _d_old_cle = _d_old[:10]
             _cle_old = (_d_old_cle, str(_old.get("Produit", "")), str(_old.get("Total", "")), str(_old.get("Qte", "")))
+            # Si Supabase dit ANNULEE, on garde ANNULEE, on n'écrase pas avec la vieille mémoire
+            _existant = _dict_uniques.get(_cle_old)
+            if _existant and str(_existant.get("Statut", "")).upper() == "ANNULEE":
+                _old["Statut"] = "ANNULEE"
+                _old["statut"] = "ANNULEE"
             _dict_uniques[_cle_old] = _old
         _ventes_supa = list(_dict_uniques.values())
         # Normalise toutes les dates en 15/12/2026
@@ -2090,6 +2095,8 @@ if menu == "Tableau de Bord APGIV":
             _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
         if _pay != "Tous":
             _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
+            # Journal = factures valides seulement, les ANNULEE restent dans Historique
+            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Statut", "")).upper() != "ANNULEE" and str(v.get("statut", "")).upper() != "ANNULEE"]
 
         _df_j = pd.DataFrame(_ventes_affichees)
         # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
