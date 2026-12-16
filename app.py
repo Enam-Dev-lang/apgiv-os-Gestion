@@ -2096,8 +2096,7 @@ if menu == "Tableau de Bord APGIV":
         if _pay != "Tous":
             _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
             # Journal = factures valides seulement, les ANNULEE restent dans Historique
-            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Statut", "")).upper() != "ANNULEE" and str(v.get("statut", "")).upper() != "ANNULEE"]
-
+            _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
         _df_j = pd.DataFrame(_ventes_affichees)
         # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
         if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
