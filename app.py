@@ -1714,40 +1714,75 @@ st.markdown(f"""
 df_stock = pd.DataFrame(st.session_state.stock)
 
 if menu == "Tableau de Bord APGIV":
-     # --- FIX PERSISTANCE : recharger les ventes depuis Supabase ---
+     # --- FIX PERSISTANCE V2 : Supabase ventes + ventes_items ---
     try:
         _rows_supa = supa_get("ventes") or []
+        _items_supa = supa_get("ventes_items") or []
+        # Regroupe les items par vente_id
+        _by_vente = {}
+        for _it in _items_supa:
+            _by_vente.setdefault(str(_it.get("vente_id")), []).append(_it)
+
         _ventes_supa = []
+        _ids_supa = set()
         for _v in _rows_supa:
+            _vid = str(_v.get("id"))
+            _ids_supa.add(_vid)
+            _its = _by_vente.get(_vid, [])
+            # Produit = depuis ventes_items, pas depuis ventes
+            _noms = []
+            _qte_tot = 0
+            _sous_tot = 0
+            for _x in _its:
+                _noms.append(f"{_x.get('produit_nom','')} x{int(float(_x.get('quantite',1) or 1))}")
+                _qte_tot += int(float(_x.get('quantite',0) or 0))
+                _sous_tot += int(float(_x.get('sous_total',0) or 0))
             _d_raw = str(_v.get("date_vente", "") or "")
-            # Convertit 2026-12-15T14:30 -> 15/12/2026 14:30 pour le Tableau de Bord
-            try:
-                if len(_d_raw) >= 10 and _d_raw[4] == "-":
-                    _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]} {_d_raw[11:16]}"
-                else:
-                    _d = _d_raw
-            except Exception:
+            if len(_d_raw) >= 10 and _d_raw[4] == "-":
+                _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]}"
+                if len(_d_raw) >= 16:
+                    _d += f" {_d_raw[11:16]}"
+            else:
                 _d = _d_raw
             _ventes_supa.append({
                 "Date": _d,
-                "Client": _v.get("client") or _v.get("client_nom") or "",
-                "Produit": _v.get("produit") or "",
-                "Agent": _v.get("agent") or _v.get("vendeur") or _v.get("agent_nom") or "—",
-                "Qte": int(_v.get("quantite") or _v.get("qte") or 0),
-                "Total": int(_v.get("total") or _v.get("total_fcfa") or _v.get("montant_total") or 0),
+                "Client": _v.get("client_nom") or _v.get("client") or "",
+                "Produit": ", ".join(_noms),
+                "Agent": _v.get("agent_nom") or _v.get("agent") or _v.get("vendeur") or "—",
+                "Qte": _qte_tot,
+                "Total": int(float(_v.get("total_fcfa") or _v.get("total") or _v.get("montant_total") or 0)),
+                "SousTotal": _sous_tot,
+                "Livraison": int(float(_v.get("livraison_fcfa") or _v.get("livraison") or 0)),
                 "Paiement": _v.get("paiement") or _v.get("mode_paiement") or _v.get("methode_paiement") or "",
                 "Zone": _v.get("zone") or "",
-                "_id_supa": _v.get("id"),
+                "Code": _v.get("code") or "",
+                "Lot": _v.get("lot") or "",
+                "Telep": _v.get("telephone") or _v.get("telep") or "",
             })
-        # On garde aussi les ventes qui sont encore que dans la mémoire (pas encore dans Supabase)
-        _ids_supa = {_x.get("_id_supa") for _x in _ventes_supa}
+        # Garde les anciennes ventes mémoire qui ne sont pas encore dans Supabase
         for _old in list(st.session_state.ventes or []):
-            if _old.get("_id_supa") not in _ids_supa:
-                _ventes_supa.append(_old)
+            if not _old.get("Produit"):
+                continue
+            _ventes_supa.append(_old)
+        # Normalise les dates des anciennes ventes aussi : 2026-12-15 -> 15/12/2026
+        for _vv in _ventes_supa:
+            _dd = str(_vv.get("Date",""))
+            if len(_dd) >= 10 and _dd[4] == "-":
+                _vv["Date"] = f"{_dd[8:10]}/{_dd[5:7]}/{_dd[0:4]}" + (_dd[10:16] if len(_dd) >= 16 else "")
+        # Tri : plus récent en haut
+        def _cle_tri(_x):
+            try:
+                return __import__("datetime").datetime.strptime(str(_x.get("Date",""))[:16], "%d/%m/%Y %H:%M")
+            except Exception:
+                try:
+                    return __import__("datetime").datetime.strptime(str(_x.get("Date",""))[:10], "%d/%m/%Y")
+                except Exception:
+                    return __import__("datetime").datetime.min
+        _ventes_supa = sorted(_ventes_supa, key=_cle_tri, reverse=True)
         st.session_state.ventes = _ventes_supa
     except Exception:
         pass
-    # --- FIN FIX ---
+    # --- FIN FIX V2 ---
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "")]
     top_mois_nom = "— Aucune vente —"
@@ -2013,7 +2048,20 @@ if menu == "Tableau de Bord APGIV":
             st.rerun()
     if st.session_state.ventes:
         st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
-        _df_j = pd.DataFrame(st.session_state.ventes)
+        _c1, _c2, _c3 = st.columns(3)
+        _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
+        _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
+        _ag = _c2.selectbox("Filtre Agent", _agents)
+        _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "Orange Money", "Wave", "Retrait"])
+        _ventes_affichees = st.session_state.ventes
+        if _rech:
+            _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
+        if _ag != "Tous":
+            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
+        if _pay != "Tous":
+            _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
+
+        _df_j = pd.DataFrame(_ventes_affichees)
         # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
         if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
             _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
