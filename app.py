@@ -1714,7 +1714,7 @@ st.markdown(f"""
 df_stock = pd.DataFrame(st.session_state.stock)
 
 if menu == "Tableau de Bord APGIV":
-     # --- FIX PERSISTANCE V2 : Supabase ventes + ventes_items ---
+    # --- FIX PERSISTANCE V3 : Supabase ventes + ventes_items - COMPLET ---
     try:
         _rows_supa = supa_get("ventes") or []
         _items_supa = supa_get("ventes_items") or []
@@ -1724,19 +1724,19 @@ if menu == "Tableau de Bord APGIV":
             _by_vente.setdefault(str(_it.get("vente_id")), []).append(_it)
 
         _ventes_supa = []
-        _ids_supa = set()
         for _v in _rows_supa:
             _vid = str(_v.get("id"))
-            _ids_supa.add(_vid)
             _its = _by_vente.get(_vid, [])
-            # Produit = depuis ventes_items, pas depuis ventes
+            # Produit et Qte viennent de ventes_items, pas de ventes
             _noms = []
             _qte_tot = 0
             _sous_tot = 0
             for _x in _its:
-                _noms.append(f"{_x.get('produit_nom','')} x{int(float(_x.get('quantite',1) or 1))}")
-                _qte_tot += int(float(_x.get('quantite',0) or 0))
-                _sous_tot += int(float(_x.get('sous_total',0) or 0))
+                _q = int(float(_x.get('quantite', 1) or 1))
+                _noms.append(f"{_x.get('produit_nom','')} x{_q}")
+                _qte_tot += _q
+                _sous_tot += int(float(_x.get('sous_total', 0) or 0))
+            # Date Supabase 2026-12-15T14:30 -> 15/12/2026 14:30
             _d_raw = str(_v.get("date_vente", "") or "")
             if len(_d_raw) >= 10 and _d_raw[4] == "-":
                 _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]}"
@@ -1746,43 +1746,58 @@ if menu == "Tableau de Bord APGIV":
                 _d = _d_raw
             _ventes_supa.append({
                 "Date": _d,
-                "Client": _v.get("client_nom") or _v.get("client") or "",
+                "Client": _v.get("nom_client") or _v.get("client") or "",
                 "Produit": ", ".join(_noms),
-                "Agent": _v.get("agent_nom") or _v.get("agent") or _v.get("vendeur") or "—",
+                "Agent": _v.get("vendeur") or _v.get("agent") or "—",
                 "Qte": _qte_tot,
                 "Total": int(float(_v.get("total_fcfa") or _v.get("total") or _v.get("montant_total") or 0)),
                 "SousTotal": _sous_tot,
                 "Livraison": int(float(_v.get("livraison_fcfa") or _v.get("livraison") or 0)),
-                "Paiement": _v.get("paiement") or _v.get("mode_paiement") or _v.get("methode_paiement") or "",
+                "Paiement": _v.get("mode_paiement") or _v.get("paiement") or "",
                 "Zone": _v.get("zone") or "",
-                "Code": _v.get("code") or "",
+                "Code": _v.get("numero_facture") or _v.get("code") or "",
                 "Lot": _v.get("lot") or "",
-                "Telep": _v.get("telephone") or _v.get("telep") or "",
+                "Telephone": _v.get("telephone_client") or _v.get("telephone") or "",
+                "Telep": _v.get("telephone_client") or _v.get("telephone") or "",
             })
-        # Garde les anciennes ventes mémoire qui ne sont pas encore dans Supabase
+        # DEDUPLICATION : une vente = une seule fois
+        # Clé = Date + Produit + Total + Qte
+        # Si la même vente existe dans Supabase ET dans la mémoire,
+        # on garde la version mémoire, elle est complète (Client, Paiement)
+        _dict_uniques = {}
+        for _vv in _ventes_supa:
+            _cle = (str(_vv.get("Date", ""))[:10], str(_vv.get("Produit", "")), str(_vv.get("Total", "")), str(_vv.get("Qte", "")))
+            _dict_uniques[_cle] = _vv
         for _old in list(st.session_state.ventes or []):
             if not _old.get("Produit"):
                 continue
-            _ventes_supa.append(_old)
-        # Normalise les dates des anciennes ventes aussi : 2026-12-15 -> 15/12/2026
+            _d_old = str(_old.get("Date", ""))
+            if len(_d_old) >= 10 and _d_old[4] == "-":
+                _d_old_cle = f"{_d_old[8:10]}/{_d_old[5:7]}/{_d_old[0:4]}"
+            else:
+                _d_old_cle = _d_old[:10]
+            _cle_old = (_d_old_cle, str(_old.get("Produit", "")), str(_old.get("Total", "")), str(_old.get("Qte", "")))
+            _dict_uniques[_cle_old] = _old
+        _ventes_supa = list(_dict_uniques.values())
+        # Normalise toutes les dates en 15/12/2026
         for _vv in _ventes_supa:
-            _dd = str(_vv.get("Date",""))
+            _dd = str(_vv.get("Date", ""))
             if len(_dd) >= 10 and _dd[4] == "-":
                 _vv["Date"] = f"{_dd[8:10]}/{_dd[5:7]}/{_dd[0:4]}" + (_dd[10:16] if len(_dd) >= 16 else "")
         # Tri : plus récent en haut
         def _cle_tri(_x):
             try:
-                return __import__("datetime").datetime.strptime(str(_x.get("Date",""))[:16], "%d/%m/%Y %H:%M")
+                return __import__("datetime").datetime.strptime(str(_x.get("Date", ""))[:16], "%d/%m/%Y %H:%M")
             except Exception:
                 try:
-                    return __import__("datetime").datetime.strptime(str(_x.get("Date",""))[:10], "%d/%m/%Y")
+                    return __import__("datetime").datetime.strptime(str(_x.get("Date", ""))[:10], "%d/%m/%Y")
                 except Exception:
                     return __import__("datetime").datetime.min
         _ventes_supa = sorted(_ventes_supa, key=_cle_tri, reverse=True)
         st.session_state.ventes = _ventes_supa
     except Exception:
         pass
-    # --- FIN FIX V2 ---
+    # --- FIN FIX  ---
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "")]
     top_mois_nom = "— Aucune vente —"
@@ -1913,7 +1928,7 @@ if menu == "Tableau de Bord APGIV":
                             restant = 0
                             statut = "Paye"
             
-                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut}
+                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut, "mode_paiement": mode_paiement}
                             vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_recalcule, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
 
                             try:
@@ -2052,7 +2067,7 @@ if menu == "Tableau de Bord APGIV":
         _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
         _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
         _ag = _c2.selectbox("Filtre Agent", _agents)
-        _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "Orange Money", "Wave", "Retrait"])
+        _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "T-Money", "Flooz", "Mixx"], key="filtre_paie_journal")
         _ventes_affichees = st.session_state.ventes
         if _rech:
             _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
