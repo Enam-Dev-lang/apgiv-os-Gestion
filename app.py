@@ -1794,7 +1794,7 @@ if menu == "Tableau de Bord APGIV":
             if quantite > prod_info["Stock"]:
                 st.error("Stock insuffisant")
             else:
-                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prod_info["Prix Unitaire"], "Prix Gros": prod_info["Prix Gros"], "prix_vente": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
+                st.session_state.panier.append({"Produit": produit_sel, "Prix Unitaire": prod_info["Prix Unitaire"], "Prix Gros": prod_info["Prix Gros"], "prix_vente": prix_vente, "Prix Vente": prix_vente, "Prix": prix_vente, "Type": type_vente, "Qte": quantite, "Lot": prod_info["Lot"], "id": prod_info.get("id")})
                 st.success(f"{produit_sel} x{quantite} ajouté au panier")
                 st.rerun()
     with col2:
