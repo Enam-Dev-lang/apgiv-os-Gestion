@@ -744,9 +744,24 @@ def page_historique_ventes():
                         vente["Annulee_par"] = qui_modifie
                         vente["Total_avant_annulation"] = ancien_total
                         try:
-                            supa_update("ventes", "id", vente.get("id"), {"statut": "ANNULEE", "motif_annulation": motif.strip(), "annulee_le": vente["Annulee_le"], "annulee_par": qui_modifie, "total_avant_annulation": ancien_total})
+                            # 1. L'essentiel : passe la vente en ANNULEE - cette colonne existe
+                            supa_update("ventes", "id", vente.get("id"), {"statut": "ANNULEE"})
                         except Exception as e:
                             st.warning(f"Update annulation : {e}")
+                        # 2. Les détails : on essaie, mais si les colonnes n'existent pas dans Supabase, on ne bloque pas
+                        try:
+                            supa_update("ventes", "id", vente.get("id"), {"motif_annulation": motif.strip()})
+                        except Exception:
+                            pass
+                        try:
+                            supa_update("ventes", "id", vente.get("id"), {"annulee_par": qui_modifie})
+                        except Exception:
+                            pass
+                        try:
+                            supa_update("ventes", "id", vente.get("id"), {"total_avant_annulation": ancien_total})
+                        except Exception:
+                            pass
+
                         if "sauvegarder_produits" in globals():
                             try:
                                 sauvegarder_produits()
@@ -1754,7 +1769,7 @@ if menu == "Tableau de Bord APGIV":
                 "SousTotal": _sous_tot,
                 "Livraison": int(float(_v.get("livraison_fcfa") or _v.get("livraison") or 0)),
                 "Paiement": _v.get("mode_paiement") or _v.get("paiement") or "",
-                "Zone": _v.get("zone") or "",
+                "Zone": _v.get("zone") or "", "Statut": _v.get("statut") or "",
                 "Code": _v.get("numero_facture") or _v.get("code") or "",
                 "Lot": _v.get("lot") or "",
                 "Telephone": _v.get("telephone_client") or _v.get("telephone") or "",
@@ -1799,7 +1814,7 @@ if menu == "Tableau de Bord APGIV":
         pass
     # --- FIN FIX  ---
     mois_actuel = datetime.now().strftime("%m/%Y")
-    ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "")]
+    ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_mois_nom = "— Aucune vente —"
     top_mois_ca = 0
     if ventes_mois:
@@ -1808,7 +1823,7 @@ if menu == "Tableau de Bord APGIV":
         top_mois_nom = str(classement_mois.index[0])
         top_mois_ca = int(classement_mois.iloc[0])
     jour_actuel = datetime.now().strftime("%d/%m/%Y")
-    ventes_jour = [v for v in st.session_state.ventes if jour_actuel in v.get("Date", "")]
+    ventes_jour = [v for v in st.session_state.ventes if jour_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_jour_nom = "— Aucune vente —"
     if ventes_jour:
         df_jour = pd.DataFrame(ventes_jour)
