@@ -1714,6 +1714,40 @@ st.markdown(f"""
 df_stock = pd.DataFrame(st.session_state.stock)
 
 if menu == "Tableau de Bord APGIV":
+     # --- FIX PERSISTANCE : recharger les ventes depuis Supabase ---
+    try:
+        _rows_supa = supa_get("ventes") or []
+        _ventes_supa = []
+        for _v in _rows_supa:
+            _d_raw = str(_v.get("date_vente", "") or "")
+            # Convertit 2026-12-15T14:30 -> 15/12/2026 14:30 pour le Tableau de Bord
+            try:
+                if len(_d_raw) >= 10 and _d_raw[4] == "-":
+                    _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]} {_d_raw[11:16]}"
+                else:
+                    _d = _d_raw
+            except Exception:
+                _d = _d_raw
+            _ventes_supa.append({
+                "Date": _d,
+                "Client": _v.get("client") or _v.get("client_nom") or "",
+                "Produit": _v.get("produit") or "",
+                "Agent": _v.get("agent") or _v.get("vendeur") or _v.get("agent_nom") or "—",
+                "Qte": int(_v.get("quantite") or _v.get("qte") or 0),
+                "Total": int(_v.get("total") or _v.get("total_fcfa") or _v.get("montant_total") or 0),
+                "Paiement": _v.get("paiement") or _v.get("mode_paiement") or _v.get("methode_paiement") or "",
+                "Zone": _v.get("zone") or "",
+                "_id_supa": _v.get("id"),
+            })
+        # On garde aussi les ventes qui sont encore que dans la mémoire (pas encore dans Supabase)
+        _ids_supa = {_x.get("_id_supa") for _x in _ventes_supa}
+        for _old in list(st.session_state.ventes or []):
+            if _old.get("_id_supa") not in _ids_supa:
+                _ventes_supa.append(_old)
+        st.session_state.ventes = _ventes_supa
+    except Exception:
+        pass
+    # --- FIN FIX ---
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "")]
     top_mois_nom = "— Aucune vente —"
