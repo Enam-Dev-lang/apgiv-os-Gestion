@@ -1987,9 +1987,6 @@ if menu == "Tableau de Bord APGIV":
 
                                 if vente_id:
                                     for it in st.session_state.panier:
-                                        qte_v = int(it.get("Qte", it.get("quantite", it.get("Quantite", 1))) or 1)
-                                        prix_v = _prix(it)
-                                        total_v = _total_ligne(it, prix_v, qte_v)
                                         supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
 
             
@@ -2877,7 +2874,7 @@ elif menu == "Comptabilite Centrale":
                 if not user_dep or not code_dep or not note:
                     st.error("Nom + Code agent + justification obligatoires")
                 else:
-                    today_data("depenses"), [].append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
+                    today_data.setdefault("depenses", []).append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
                     add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note} - Code: {code_dep}")
                     all_data[today_str] = today_data
                     save_caisse(all_data)
@@ -3038,6 +3035,9 @@ elif menu == "Comptabilite Centrale":
 
                             if vente_id:
                                 for it in st.session_state.panier_vente:
+                                    qte_v = int(it.get("Qte", it.get("quantite", it.get("Quantite", 1))) or 1)
+                                    prix_v = _prix(it)
+                                    total_v = _total_ligne(it, prix_v, qte_v)
                                     try:
                                         supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot": _lot(it)})
                                     except Exception as e:
