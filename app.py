@@ -3035,9 +3035,9 @@ elif menu == "Comptabilite Centrale":
 
                             if vente_id:
                                 for it in st.session_state.panier_vente:
-                                    qte_v = int(it.get("Qte", it.get("quantite", it.get("Quantite", 1))) or 1)
-                                    prix_v = _prix(it)
-                                    total_v = _total_ligne(it, prix_v, qte_v)
+                                    qte_v = int(float(it.get("Qte", it.get("quantite", it.get("Quantite", it.get("Quantite", 1)))) or 1))
+                                    prix_v = float(it.get("Prix", it.get("prix", it.get("prix_unitaire", it.get("prix_unitaire_fcfa", it.get("Prix_unitaire", 0))))) or 0)
+                                    total_v = int(float(it.get("sous_total", it.get("SousTotal", prix_v * qte_v)) or (prix_v * qte_v)))
                                     try:
                                         supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot": _lot(it)})
                                     except Exception as e:
