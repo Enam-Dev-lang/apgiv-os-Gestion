@@ -1794,7 +1794,7 @@ if menu == "Tableau de Bord APGIV":
             _cle_old = (_d_old_cle, str(_old.get("Produit", "")), str(_old.get("Total", "")), str(_old.get("Qte", "")))
             # Si Supabase dit ANNULEE, on garde ANNULEE, on n'écrase pas avec la vieille mémoire
             _existant = _dict_uniques.get(_cle_old)
-            if _existant and str(_existant.get("Statut", "")).upper() == "ANNULEE":
+            if _existant and "ANNUL" in str(_existant.get("Statut", "")).upper():
                 _old["Statut"] = "ANNULEE"
                 _old["statut"] = "ANNULEE"
             _dict_uniques[_cle_old] = _old
