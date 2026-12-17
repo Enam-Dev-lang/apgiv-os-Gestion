@@ -3039,7 +3039,7 @@ elif menu == "Comptabilite Centrale":
                                     prix_v = float(it.get("Prix", it.get("prix", it.get("prix_unitaire", it.get("prix_unitaire_fcfa", it.get("Prix_unitaire", 0))))) or 0)
                                     total_v = int(float(it.get("sous_total", it.get("SousTotal", prix_v * qte_v)) or (prix_v * qte_v)))
                                     try:
-                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot": _lot(it)})
+                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot" : it.get("Lot", it.get("lot", it.get("Lo_no", it.get("lot_no", "-")))) or "-"})
                                     except Exception as e:
                                         st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
