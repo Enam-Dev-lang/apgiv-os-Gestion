@@ -2107,16 +2107,24 @@ if menu == "Tableau de Bord APGIV":
             # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
             def _est_credit_en_cours(v):
                 _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
-                _rest = float(v.get("Restant", v.get("restant", v.get("reste_a_payer", v.get("Reste", 0)))) or 0)
-                if "CREDIT" in _stat or "PARTIEL" in _stat:
+                _pay = str(v.get("Paiement", v.get("paiement", v.get("methode_paiement", v.get("Methode", "")))) or "").upper()
+                _rest = float(v.get("Restant", v.get("restant", v.get("restant_fcfa", v.get("Restant_fcfa", v.get("reste_a_payer", v.get("Reste", 0)))))) or 0)
+                if "CREDIT" in _stat or "PARTIEL" in _stat or "CREDIT" in _pay or "PARTIEL" in _pay:
                     return True
                 if _rest > 0:
                     return True
+                # Si Total > Avance, c'est aussi un crédit en cours, même si Restant n'est pas rempli
+                _tot = float(v.get("Total", v.get("total", 0)) or 0)
+                _av = float(v.get("Avance", v.get("avance", v.get("avance_fcfa", 0))) or 0)
+                if _tot > 0 and _tot > _av and "ESPECE" not in _pay and "ESPÈCE" not in _pay:
+                    # Ne pas exclure les vieilles ventes Payées qui n'ont pas d'Avance remplie : si Statut = Paye, on garde
+                    if "PAY" not in _stat and "SOLDE" not in _stat:
+                        return True
                 return False
             _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
             _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
         _df_j = pd.DataFrame(_ventes_affichees)
-        # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
+        # FIX : si Livraison0 à 0 mais Total > SousTotal, on recalcule
         if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
             _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
         st.dataframe(_df_j, width='stretch', hide_index=True)
