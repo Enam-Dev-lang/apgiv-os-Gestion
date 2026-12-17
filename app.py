@@ -1799,6 +1799,7 @@ if menu == "Tableau de Bord APGIV":
                 _old["statut"] = "ANNULEE"
             _dict_uniques[_cle_old] = _old
         _ventes_supa = list(_dict_uniques.values())
+        _ventes_supa = [v for v in _ventes_supa if "ANNUL" not in str(v.get("Statut", "")).upper() and "ANNUL" not in str(v.get("statut", "")).upper()]
         # Normalise toutes les dates en 15/12/2026
         for _vv in _ventes_supa:
             _dd = str(_vv.get("Date", ""))
