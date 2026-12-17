@@ -405,6 +405,16 @@ def page_historique_ventes():
     ventes = []
     try:
         _rows = supa_get("ventes") or []
+        # REGLE CREDIT : Historique = seulement Paye / Solde. Credit en cours reste dans Credit en cours
+        def _est_credit_en_cours_h(v):
+            _s = str(v.get("statut", v.get("Statut", "")) or "").upper()
+            _r = float(v.get("restant_fcfa", v.get("restant", v.get("reste_a_payer", 0))) or 0)
+            if "CREDIT" in _s or "PARTIEL" in _s:
+                return True
+            if _r > 0:
+                return True
+            return False
+        _rows = [v for v in _rows if not _est_credit_en_cours_h(v)]
         _by_vente = {}
         _all_items = supa_get("ventes_items") or []
         for _v_tmp in _rows:
@@ -2094,6 +2104,16 @@ if menu == "Tableau de Bord APGIV":
         if _pay != "Tous":
             _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
             # Journal = factures valides seulement, les ANNULEE restent dans Historique
+            # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
+            def _est_credit_en_cours(v):
+                _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
+                _rest = float(v.get("Restant", v.get("restant", v.get("reste_a_payer", v.get("Reste", 0)))) or 0)
+                if "CREDIT" in _stat or "PARTIEL" in _stat:
+                    return True
+                if _rest > 0:
+                    return True
+                return False
+            _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
             _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
         _df_j = pd.DataFrame(_ventes_affichees)
         # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
