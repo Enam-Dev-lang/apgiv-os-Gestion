@@ -2124,6 +2124,7 @@ if menu == "Tableau de Bord APGIV":
             # JOURNAL : on enrichit avec Supabase, par Code facture, car la memoire locale n'a pas Statut / Restant
             _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
             _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
+        _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Produit", "") or "").strip() != ""]
         _df_j = pd.DataFrame(_ventes_affichees)
         # FIX : si Livraison0 à 0 mais Total > SousTotal, on recalcule
         if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
