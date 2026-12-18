@@ -2158,6 +2158,19 @@ elif menu == "Magasin & Restockage":
                     if prod.get("id"):
                         supa_update_stock(prod["id"], prod["Stock"])
                         supa_update("produits", "id", prod["id"], {"lot": lot_restock})
+                    try:
+                        supa_insert("mouvements_stock", {
+                            "produit": prod_restock,
+                            "type": "ENTREE_RESTOCK",
+                            "quantite": int(qte_restock),
+                            "stock_avant": int(prod["Stock"]) - int(qte_restock),
+                            "stock_apres": int(prod["Stock"]),
+                            "lot": lot_restock,
+                            "agent": restock_agent,
+                            "motif": f"Restockage - {fournisseur}"
+                        })
+                    except Exception:
+                        pass
                         st.success(f"✅Restockage OK - {prod_restock} +{qte_restock} - Lot {lot_restock} sauvegardé sur Supabase")
                 except Exception as e:
                     st.error(f"❌ ERREUR SUPABASE : {e} - Le stock n'a PAS été sauvegardé sur Supabase, recommence.")
@@ -2182,6 +2195,19 @@ elif menu == "Magasin & Restockage":
                             if prod_r.get("id"):
                                 supa_update("produits", "id", prod_r["id"], {"lot": nouveau_lot, "peremption": nouvelle_peremption, "stock_actuel": int(nouveau_stock_restock)})
                             prod_r["Lot"] = nouveau_lot
+                            try:
+                                supa_insert("mouvements_stock", {
+                                    "produit": p_rest,
+                                    "type": "CORRECTION",
+                                    "quantite": int(nouveau_stock_restock) - int(prod_r.get("Stock", 0)),
+                                    "stock_avant": int(prod_r.get("Stock", 0)),
+                                    "stock_apres": int(nouveau_stock_restock),
+                                    "lot": nouveau_lot,
+                                    "agent": "",
+                                    "motif": "Correction manuelle lot / stock"
+                                })
+                            except Exception:
+                                pass
                             prod_r["Peremption"] = nouvelle_peremption
                             prod_r["Stock"] = int(nouveau_stock_restock)
                             st.success(f"Lot {prod_r['Produit']} modifié")
@@ -2193,6 +2219,20 @@ elif menu == "Magasin & Restockage":
                         try:
                             if prod_r.get("id"):
                                 supa_delete("produits", "id", prod_r["id"])
+                            try:
+                                supa_insert("mouvements_stock", {
+                                    "produit": prod_r["Produit"],
+                                    "type": "SUPPRESSION",
+                                    "quantite": -int(prod_r.get("Stock", 0)),
+                                    "stock_avant": int(prod_r.get("Stock", 0)),
+                                    "stock_apres": 0,
+                                    "lot": prod_r.get("Lot", ""),
+                                    "agent": "",
+                                    "motif": "Produit supprime du magasin"
+                                })
+                            except Exception:
+                                pass
+
                         except Exception:
                             pass
                         st.session_state.stock = [s for s in st.session_state.stock if s["Produit"] != prod_r["Produit"]]
