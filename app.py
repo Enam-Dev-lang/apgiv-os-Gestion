@@ -2279,7 +2279,17 @@ elif menu == "Magasin & Restockage":
         # Filtres pro
         _c1, _c2, _c3 = st.columns(3)
         with _c1:
-            _f_prod = st.selectbox("🔍 Produit", ["Tous"] + sorted([str(x) for x in _df_m.get("produit", []).dropna().unique().tolist()]), key="mouv_f_prod")
+            _tous_prods = []
+        try:
+            _tous_prods = [str(p.get("Produit", "")) for p in (supa_get("produits") or []) if p.get("Produit")]
+        except Exception:
+            pass
+        if not _tous_prods:
+            try:
+                _tous_prods = [str(p.get("Produit", "")) for p in st.session_state.get("produits", []) if p.get("Produit")]
+            except Exception:
+                pass
+        _f_prod = st.selectbox("🔍 Produit", ["Tous"] + sorted(list(set(_tous_prods))), key="mouv_f_prod")
         with _c2:
             _f_type = st.selectbox("🏷️ Type", ["Tous", "ENTREE_RESTOCK", "SORTIE_VENTE", "CORRECTION", "SUPPRESSION"], key="mouv_f_type")
         with _c3:
