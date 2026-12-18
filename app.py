@@ -2160,7 +2160,7 @@ elif menu == "Magasin & Restockage":
                         supa_update("produits", "id", prod["id"], {"lot": lot_restock})
                     try:
                         supa_insert("mouvements_stock", {
-                            "produit": prod_restock,
+                            "produit": prod["Produit"],
                             "type": "ENTREE_RESTOCK",
                             "quantite": int(qte_restock),
                             "stock_avant": int(prod["Stock"]) - int(qte_restock),
