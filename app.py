@@ -2258,7 +2258,63 @@ elif menu == "Magasin & Restockage":
                         st.warning("Ce produit existe deja. Change le nom ou modifie le stock dans Inventaire.")
                     else:
                         st.error("Erreur lors de la creation. Reessaie ou contacte le developpeur Enam")
-            
+        # ── HISTORIQUE DES MOUVEMENTS - PRO ──
+    st.divider()
+    st.markdown("### 📦 Historique des Mouvements de Stock")
+
+    try:
+        _mouv = supa_get("mouvements_stock") or []
+    except Exception:
+        _mouv = []
+
+    if not _mouv:
+        st.info("Aucun mouvement pour le moment. Fais un Restockage pour voir la 1ère ligne ici.")
+    else:
+        _df_m = pd.DataFrame(_mouv)
+        # Normalisation dates
+        if "created_at" in _df_m.columns:
+            _df_m["Date"] = pd.to_datetime(_df_m["created_at"], errors="coerce").dt.strftime("%d/%m/%Y %H:%M")
+        else:
+            _df_m["Date"] = ""
+        # Filtres pro
+        _c1, _c2, _c3 = st.columns(3)
+        with _c1:
+            _f_prod = st.selectbox("🔍 Produit", ["Tous"] + sorted([str(x) for x in _df_m.get("produit", []).dropna().unique().tolist()]), key="mouv_f_prod")
+        with _c2:
+            _f_type = st.selectbox("🏷️ Type", ["Tous", "ENTREE_RESTOCK", "SORTIE_VENTE", "CORRECTION", "SUPPRESSION"], key="mouv_f_type")
+        with _c3:
+            _f_agent = st.selectbox("👤 Agent", ["Tous"] + sorted([str(x) for x in _df_m.get("agent", []).dropna().unique().tolist()]), key="mouv_f_agent")
+        if _f_prod != "Tous":
+            _df_m = _df_m[_df_m["produit"].astype(str) == _f_prod]
+        if _f_type != "Tous":
+            _df_m = _df_m[_df_m["type"].astype(str) == _f_type]
+        if _f_agent != "Tous":
+            _df_m = _df_m[_df_m["agent"].astype(str) == _f_agent]
+        # KPIs
+        _entrees = int(_df_m[_df_m["type"].astype(str) == "ENTREE_RESTOCK"]["quantite"].sum()) if len(_df_m) else 0
+        _sorties = int(_df_m[_df_m["type"].astype(str) == "SORTIE_VENTE"]["quantite"].sum()) if len(_df_m) else 0
+        _corr = int(len(_df_m[_df_m["type"].astype(str) == "CORRECTION"])) if len(_df_m) else 0
+        _k1, _k2, _k3, _k4 = st.columns(4)
+        _k1.metric("🟢 Entrées", f"+{_entrees}")
+        _k2.metric("🔴 Sorties", f"{_sorties}")
+        _k3.metric("🟠 Corrections", f"{_corr}")
+        _k4.metric("📦 Mouvements", f"{len(_df_m)}")
+        # Tableau pro
+        _df_show = _df_m.copy()
+        _df_show["Type"] = _df_show["type"].astype(str).replace({
+            "ENTREE_RESTOCK": "🟢 Entrée",
+            "SORTIE_VENTE": "🔴 Sortie",
+            "CORRECTION": "🟠 Correction",
+            "SUPPRESSION": "⚫ Suppression"
+        })
+        _df_show["Qté"] = _df_show["quantite"].apply(lambda x: f"+{int(x)}" if int(x or 0) > 0 else f"{int(x or 0)}")
+        _df_show["Stock"] = _df_show.apply(lambda r: f"{int(r.get('stock_avant', 0) or 0)} → {int(r.get('stock_apres', 0) or 0)}", axis=1)
+        _df_show = _df_show[["Date", "produit", "Type", "Qté", "Stock", "lot", "agent", "motif"]].rename(columns={
+            "produit": "Produit", "lot": "Lot", "agent": "Agent", "motif": "Motif"
+        })
+        _df_show = _df_show.sort_values("Date", ascending=False)
+        st.dataframe(_df_show, use_container_width=True, hide_index=True)
+
 elif menu == "Clients & Livraison":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">CLIENTS & LIVRAISON - FICHIER CLIENTS + ZONES</div></div>', unsafe_allow_html=True)
     t1,t2 = st.tabs(["Liste Clients", "Nouveau Client + Zones"])
