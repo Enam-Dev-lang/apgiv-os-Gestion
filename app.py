@@ -2300,6 +2300,10 @@ elif menu == "Magasin & Restockage":
             _df_m = _df_m[_df_m["type"].astype(str) == _f_type]
         if _f_agent != "Tous":
             _df_m = _df_m[_df_m["agent"].astype(str) == _f_agent]
+
+        if len(_df_m) == 0:
+            st.info(f"Aucun mouvement pour ce filtre : Produit = {_f_prod} / Type = {_f_type} / Agent = {_f_agent}")
+            st.stop()
         # KPIs
         _entrees = int(_df_m[_df_m["type"].astype(str) == "ENTREE_RESTOCK"]["quantite"].sum()) if len(_df_m) else 0
         _sorties = int(_df_m[_df_m["type"].astype(str) == "SORTIE_VENTE"]["quantite"].sum()) if len(_df_m) else 0
