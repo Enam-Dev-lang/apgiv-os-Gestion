@@ -2121,6 +2121,7 @@ if menu == "Tableau de Bord APGIV":
                     if "PAY" not in _stat and "SOLDE" not in _stat:
                         return True
                 return False
+            # JOURNAL : on enrichit avec Supabase, par Code facture, car la memoire locale n'a pas Statut / Restant
             _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
             _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
         _df_j = pd.DataFrame(_ventes_affichees)
