@@ -2107,17 +2107,17 @@ if menu == "Tableau de Bord APGIV":
             # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
             def _est_credit_en_cours(v):
                 _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
-                _pay = str(v.get("Paiement", v.get("paiement", v.get("methode_paiement", v.get("Methode", "")))) or "").upper()
-                _rest = float(v.get("Restant", v.get("restant", v.get("restant_fcfa", v.get("Restant_fcfa", v.get("reste_a_payer", v.get("Reste", 0)))))) or 0)
-                if "CREDIT" in _stat or "PARTIEL" in _stat or "CREDIT" in _pay or "PARTIEL" in _pay:
+                _pay = str(v.get("Paiement", v.get("paiement", "")) or "").upper()
+                _rest = float(v.get("restant_fcfa", v.get("Restant", v.get("restant", 0))) or 0)
+                if "CREDIT" in _stat or "CRÉDIT" in _stat or "PARTIEL" in _stat:
+                    return True
+                if "CREDIT" in _pay or "CRÉDIT" in _pay or "PARTIEL" in _pay:
                     return True
                 if _rest > 0:
                     return True
-                # Si Total > Avance, c'est aussi un crédit en cours, même si Restant n'est pas rempli
                 _tot = float(v.get("Total", v.get("total", 0)) or 0)
                 _av = float(v.get("Avance", v.get("avance", v.get("avance_fcfa", 0))) or 0)
                 if _tot > 0 and _tot > _av and "ESPECE" not in _pay and "ESPÈCE" not in _pay:
-                    # Ne pas exclure les vieilles ventes Payées qui n'ont pas d'Avance remplie : si Statut = Paye, on garde
                     if "PAY" not in _stat and "SOLDE" not in _stat:
                         return True
                 return False
