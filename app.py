@@ -206,12 +206,6 @@ def supa_update(table, id_col, id_val, data):
     r.raise_for_status()
     return r.json()
 
-def supa_delete(table, id_col, id_val):
-    import urllib.parse as _up
-    _enc = _up.quote(str(id_val), safe='')
-    r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{_enc}", headers=_supa_headers(), timeout=30)
-    return r.status_code in (200, 204)
-
 def supa_update_stock(pid, stock):
     return supa_update("produits", "id", pid, {"stock_actuel": stock})
 
@@ -861,7 +855,8 @@ def get_users():
         st.warning(f"⚠️ {_e}")
     try:
         return dict(st.secrets["users"])
-    except Exception:
+    except Exception as _e:
+        st.warning(f"⚠️ Caisse illisible : {_e}")
         return {}
 
 def check_password():
@@ -938,7 +933,11 @@ if 'clients' not in st.session_state:
 if 'zones' not in st.session_state:
     st.session_state.zones = charger_zones_supabase()
 if 'ventes' not in st.session_state:
-    st.session_state.ventes = charger_ventes()
+    try:
+        st.session_state.ventes = charger_ventes()
+    except Exception as _e:
+        st.session_state.ventes = []
+        st.session_state["_erreur_ventes_demarrage"] = str(_e)
 if 'panier' not in st.session_state:
     st.session_state.panier = []
 if 'pin' not in st.session_state:
@@ -1259,18 +1258,26 @@ METHODS_CAISSE = ["Espèces", "Flooz", "TMoney", "Mixx"]
 SEUIL_ALERTE_CAISSE = 50000
 
 def _map_methode_caisse(methode_dashboard):
-    if "Mixx" in str(methode_dashboard):
+    _m = str(methode_dashboard or "").strip().lower()
+    if "mixx" in _m or "orange" in _m or "yas" in _m:
         return "Mixx"
+    if "t-money" in _m or "tmoney" in _m or "t money" in _m:
+        return "TMoney"
+    if "flooz" in _m or "moov" in _m:
+        return "Flooz"
+    if "esp" in _m or "cash" in _m or "comptant" in _m:
+        return "Espèces"
     if methode_dashboard in METHODS_CAISSE:
         return methode_dashboard
-    return "Espèces"
+    return "Espèces"  # Virement et autres : rabattus sur Espèces, comme avant
 
 def load_caisse():
     # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres.
     try:
         ventes = supa_get("ventes") or []
         items = supa_get("ventes_items") or []
-    except Exception:
+    except Exception as _e:
+        st.warning(f"⚠️ Caisse illisible : {_e}")
         return {}
 
     by_vente = {}
@@ -1400,8 +1407,8 @@ def sync_ventes_auto_caisse():
         if len(_d) >= 10 and _d[4] == "-":
             _d = f"{_d[8:10]}/{_d[5:7]}/{_d[0:4]}"
         if jour == _d:
-            m = _map_methode_caisse(v.get("Paiement", v.get("mode_paiement", v.get("methode_paiement", "Espèces"))))
-            ventes_auto[m] = ventes_auto.get(m, 0) + int(v.get("total") or v.get("montant_total") or v.get("total_fcfa") or 0)
+            m = _map_methode_caisse(v.get("paiement", v.get("mode_paiement", v.get("methode_paiement", v.get("Paiement", "Espèces")))))
+            ventes_auto[m] = ventes_auto.get(m, 0) + int(float(v.get("total_fcfa") or v.get("total") or v.get("montant_total") or 0))
     today_data["ventes_auto"] = ventes_auto
     all_data[today_str] = today_data
     save_caisse(all_data)
@@ -1831,8 +1838,13 @@ if menu == "Tableau de Bord APGIV":
                                             return str(it.get(k))
                                     return "-"
 
+                                if not vente_id:
+                                    raise RuntimeError("Vente NON creee dans Supabase (vente_id vide) : lignes non inserees.")
                                 if vente_id:
                                     for it in st.session_state.panier:
+                                        prix_v = _prix(it)
+                                        qte_v = int(float(it.get("Qte", it.get("quantite", 1)) or 1))
+                                        total_v = _total_ligne(it, prix_v, qte_v)
                                         supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
 
             
