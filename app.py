@@ -47,6 +47,10 @@ TABLES = {
     "ventes": "ventes",
     "ventes_items": "ventes_items",
     "agents": "agents",
+    "clients": "clients",
+    "zones_livraison": "zones_livraison",
+    "temoignages": "temoignages",
+    "parametres": "parametres",
     "mouvements": "mouvements_stock", # 1 seul nom, plus de stock_mouvements
 }
 
@@ -61,7 +65,9 @@ TABLES = {
 # Produit dans Supabase -> toujours comme ça
 # produits : nom, prix_fcfa, prix_gros_fcfa, stock_actuel, lot, peremption, actif
 
-def vente_depuis_supabase(v, items_de_cette_vente):
+def vente_depuis_supabase(ligne_supabase, items_de_cette_vente=None):
+    v = ligne_supabase or {}
+    items_de_cette_vente = items_de_cette_vente or []
     """Traduit 1 ligne Supabase ventes + ses items -> 1 ligne pour l'app.
     Caisse, Tableau, Journal utilisent TOUS cette fonction. Plus de 3 copies."""
     sous_total = sum([int(float(x.get("sous_total", 0) or 0)) for x in items_de_cette_vente])
@@ -76,8 +82,40 @@ def vente_depuis_supabase(v, items_de_cette_vente):
             d_aff += f" {d_raw[11:16]}"
     else:
         d_aff = d_raw
+    _premier = items_de_cette_vente[0] if items_de_cette_vente else {}
+    _lot = ", ".join([str(x.get("lot", "-")) for x in items_de_cette_vente]) if items_de_cette_vente else "-"
     return {
         "id": v.get("id"),
+        "numero_facture": v.get("numero_facture", "") or "",
+        "date": d_aff,
+        "date_vente": d_raw,
+        "agent": v.get("vendeur", "") or "",
+        "vendeur": v.get("vendeur", "") or "",
+        "nom_client": v.get("nom_client", "") or "",
+        "client_nom": v.get("nom_client", "") or "",
+        "tel_client": v.get("telephone_client", "") or "",
+        "client_tel": v.get("telephone_client", "") or "",
+        "telephone_client": v.get("telephone_client", "") or "",
+        "produit_nom": ", ".join([str(x.get("produit_nom", "")) for x in items_de_cette_vente]),
+        "quantite": sum([int(float(x.get("quantite", 0) or 0)) for x in items_de_cette_vente]),
+        "prix_unitaire_fcfa": int(float(_premier.get("prix_unitaire_fcfa", 0) or 0)),
+        "sous_total": int(sous_total),
+        "montant_total": int(total),
+        "total": int(total),
+        "total_fcfa": int(total),
+        "frais_livraison": int(livraison),
+        "frais_liv": int(livraison),
+        "livraison_fcfa": int(livraison),
+        "mode_paiement": v.get("paiement", "Espèces") or "Espèces",
+        "paiement": v.get("paiement", "Espèces") or "Espèces",
+        "avance": int(float(v.get("avance_fcfa", 0) or 0)),
+        "avance_fcfa": int(float(v.get("avance_fcfa", 0) or 0)),
+        "restant": int(float(v.get("restant_fcfa", 0) or 0)),
+        "restant_fcfa": int(float(v.get("restant_fcfa", 0) or 0)),
+        "statut": v.get("statut", "") or "",
+        "zone": v.get("zone", "") or "",
+        "lot": _lot,
+        "Lignes": [{"Produit": x.get("produit_nom", ""), "produit_nom": x.get("produit_nom", ""), "Qte": int(float(x.get("quantite", 1) or 1)), "quantite": int(float(x.get("quantite", 1) or 1)), "Prix": int(float(x.get("prix_unitaire_fcfa", 0) or 0)), "prix_unitaire_fcfa": int(float(x.get("prix_unitaire_fcfa", 0) or 0)), "sous_total": int(float(x.get("sous_total", 0) or 0)), "Total": int(float(x.get("sous_total", 0) or 0)), "Lot": x.get("lot", "-") or "-", "lot": x.get("lot", "-") or "-"} for x in items_de_cette_vente],
         "Code": v.get("numero_facture", "") or "",
         "Date": d_aff,
         "Date_raw": d_raw,
@@ -100,8 +138,11 @@ def vente_depuis_supabase(v, items_de_cette_vente):
 
 def charger_ventes_unifie():
     """LA SEULE fonction pour charger les ventes. Caisse, Tableau, Journal l'appellent."""
-    ventes_db = supa_get("ventes") or []
-    items_db = supa_get("ventes_items") or []
+    try:
+        ventes_db = supa_get(TABLES["ventes"]) or []
+        items_db = supa_get(TABLES["ventes_items"]) or []
+    except Exception:
+        return []
     by_vente = {}
     for it in items_db:
         by_vente.setdefault(str(it.get("vente_id")), []).append(it)
@@ -111,14 +152,14 @@ def charger_ventes_unifie():
     out.sort(key=lambda x: x.get("Date_raw", ""), reverse=True)
     return out
 
-def creer_vente_unifie(nom_agent, client_nom, client_tel, zone, frais_liv, paiement, avance, panier_vente):
+def creer_vente_unifie(nom_agent, client_nom, client_tel, zone, frais_liv, mode_paiement, avance, panier_unifie):
     """LA SEULE fonction pour creer une vente. Utilisee par la Caisse seulement.
     Ordre : 1) ventes -> 2) ventes_items -> 3) stock SEULEMENT si 1 et 2 OK.
     Si ca plante, elle leve une erreur, elle ne renvoie pas 'succes' en mentant."""
-    sous_total = sum([int(it.get("sous_total", 0) or 0) for it in panier_vente])
+    sous_total = sum([int(it.get("sous_total", 0) or 0) for it in panier_unifie])
     total_vente = sous_total + int(frais_liv)
     restant = int(total_vente - int(avance))
-    statut = "PARTIEL" if restant > 0 else "PAYEE"
+    statut = "Payé" if restant <= 0 else ("Partiel" if int(avance) > 0 else "Crédit")
     numero_facture = generer_numero_facture()
     # 1) Vente
     vente_creee = supa_insert("ventes", {
@@ -133,15 +174,15 @@ def creer_vente_unifie(nom_agent, client_nom, client_tel, zone, frais_liv, paiem
         "avance_fcfa": int(avance),
         "restant_fcfa": int(restant),
         "statut": statut,
-        "paiement": paiement,
+        "paiement": mode_paiement,
         "annulee": False,
     })
     vente_id = vente_creee.get("id") if isinstance(vente_creee, dict) else None
     if not vente_id:
         raise Exception("Vente creee sans id retourne par Supabase. Stock inchange.")
     # 2) Items - si 1 seul plante, on arrete tout
-    for it in panier_vente:
-        supa_insert("ventes_items", {
+    for it in panier_unifie:
+        _item_cree = supa_insert("ventes_items", {
             "vente_id": vente_id,
             "produit_nom": it.get("produit_nom"),
             "prix_unitaire_fcfa": int(it.get("prix_unitaire_fcfa", 0) or 0),
@@ -149,8 +190,10 @@ def creer_vente_unifie(nom_agent, client_nom, client_tel, zone, frais_liv, paiem
             "sous_total": int(it.get("sous_total", 0) or 0),
             "lot": it.get("Lot", "-") or "-",
         })
+        if not _item_cree:
+            raise Exception("Ligne de vente non inseree dans ventes_items. Stock inchange.")
     # 3) Stock - seulement maintenant
-    for it in panier_vente:
+    for it in panier_unifie:
         prod = next((s for s in st.session_state.stock if s["Produit"] == it.get("produit_nom")), None)
         if prod and prod.get("id"):
             nouveau = int(prod.get("Stock", 0) or 0) - int(it.get("quantite", 0) or 0)
@@ -166,78 +209,34 @@ TEL_SERVICE_CLIENT = "90 98 11 91 / 99 12 88 18"
 
 
 def generer_facture_pdf_apgiv(vente, items):
-    pdf = FPDF()
-    pdf.add_page()
-    pdf.set_font("Helvetica", "B", 18)
+    # PDF UNIFIE : meme mise en forme, meme logo, meme en-tete vert/or que generer_facture_pdf.
+    # Informations societe reprises du PDF credit : Comptabilite Centrale - Lome, Togo,
+    # WhatsApp (+228) 90 02 02 32 | Service Client (voir en-tete de generer_facture_pdf).
     _total_f = float(vente.get("total_fcfa", vente.get("total", vente.get("montant_total", 0))) or 0)
     _avance_f = float(vente.get("avance_fcfa", vente.get("avance", vente.get("montant_avance", 0))) or 0)
     _restant_f = vente.get("restant_fcfa", vente.get("restant", vente.get("montant_restant", None)))
     if _restant_f is None:
         _restant_f = _total_f - _avance_f
-    _restant_f = float(_restant_f or 0)
-    _statut_f = str(vente.get("statut", "")).upper()
-    _est_credit_f = (_restant_f > 0) or (_statut_f in ["PARTIEL", "CREDIT", "CRÉDIT"])
-    pdf.cell(0, 12, "APGIV - FACTURE", ln=True, align="C")
-    if _est_credit_f:
-        pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, 10, "FACTURE A CREDIT - RESTANT A PAYER", ln=True, align="C")
-    else:
-        pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, 10, "FACTURE PAYEE", ln=True, align="C")
-    pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 7, "Comptabilite Centrale - Lome, Togo", ln=True, align="C")
-    pdf.cell(0, 7, f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}", ln=True, align="C")
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 8, f"Facture N: {vente.get('numero_facture', '')} | Date: {vente.get('date_vente', '')}", ln=True)
-    pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 7, f"Client: {vente.get('nom_client', '')} ({vente.get('type_client', '')})", ln=True)
-    pdf.cell(0, 7, f"Telephone: {vente.get('telephone_client', vente.get('telephone', ''))}", ln=True)
-    pdf.cell(0, 7, f"Vendeur: {vente.get('vendeur', '')}", ln=True)
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(80, 8, "Produit", border=1, align="C")
-    pdf.cell(30, 8, "Prix", border=1, align="C")
-    pdf.cell(25, 8, "Qte", border=1, align="C")
-    pdf.cell(40, 8, "Sous-total", border=1, ln=True, align="C")
-    pdf.set_font("Helvetica", "", 11)
-    for it in items:
-        _nom_it = it.get("produit_nom", it.get("nom", it.get("produit", "")))
-        _prix_it = it.get("prix_unitaire_fcfa", it.get("prix", it.get("prix_unitaire", 0)))
-        _qte_it = it.get("quantite", it.get("qte", 1))
-        _st_it = it.get("sous_total", float(_prix_it or 0) * float(_qte_it or 0))
-        pdf.cell(80, 8, str(_nom_it), border=1)
-        pdf.cell(30, 8, f"{_prix_it} FCFA", border=1, align="C")
-        pdf.cell(25, 8, str(_qte_it), border=1, align="C")
-        pdf.cell(40, 8, f"{_st_it} FCFA", border=1, ln=True, align="C")
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 13)
-    pdf.cell(0, 9, f"TOTAL: {int(_total_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "", 12)
-    pdf.cell(0, 8, f"AVANCE PAYEE: {int(_avance_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 10, f"RESTANT A PAYER: {int(_restant_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "B", 12)
-    if _est_credit_f:
-        pdf.cell(0, 8, "STATUT: CREDIT - PARTIEL - A SOLDER", ln=True)
-    else:
-        pdf.cell(0, 8, "STATUT: PAYEE - SOLDEE", ln=True)
-    if _restant_f > 0:
-        pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 7, "Merci de regler le restant. APGIV vous remercie.", ln=True)
-    else:
-        pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 7, "Facture soldee. Merci pour votre achat. APGIV vous remercie.", ln=True)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
-    tmp.close()
-    pdf.output(tmp.name)
-    with open(tmp.name, "rb") as _f:
-        _data = _f.read()
-    try:
-        os.remove(tmp.name)
-    except Exception:
-        pass
-    return _data
+    _agent = str(vente.get("vendeur", vente.get("agent", vente.get("Agent", ""))) or "").split("(")[0].strip()
+    _vente_unifiee = {
+        "numero_facture": vente.get("numero_facture", ""),
+        "Code": vente.get("numero_facture", ""),
+        "Date": str(vente.get("date_vente", vente.get("date", vente.get("Date", ""))) or ""),
+        "Client": vente.get("nom_client", vente.get("client_nom", vente.get("Client", ""))),
+        "Telephone": vente.get("telephone_client", vente.get("telephone", vente.get("Telephone", ""))),
+        "Agent": _agent,
+        "Zone": vente.get("zone", vente.get("Zone", "-")) or "-",
+        "Livraison": int(float(vente.get("livraison_fcfa", vente.get("frais_livraison", vente.get("Livraison", 0))) or 0)),
+        "Total": int(_total_f),
+        "Avance": int(_avance_f),
+        "Restant": int(float(_restant_f or 0)),
+        "Statut": vente.get("statut", vente.get("Statut", "")),
+        "Paiement": vente.get("paiement", vente.get("mode_paiement", vente.get("Paiement", ""))),
+        "Lignes": [{"Produit": it.get("produit_nom", it.get("Produit", it.get("nom", ""))), "Qte": int(float(it.get("quantite", it.get("Qte", 1)) or 1)), "Prix": int(float(it.get("prix_unitaire_fcfa", it.get("prix_unitaire", it.get("Prix", 0))) or 0)), "Lot": it.get("Lot", it.get("lot", "-")) or "-"} for it in (items or [])],
+    }
+    _chemin = generer_facture_pdf(_vente_unifiee)
+    with open(_chemin, "rb") as _f:
+        return _f.read()
 
 def generer_numero_facture():
     """Numéro auto, séquentiel par jour, jamais répété. Ignore les anciens numéros heure type 102126."""
@@ -1131,7 +1130,7 @@ if 'clients' not in st.session_state:
 if 'zones' not in st.session_state:
     st.session_state.zones = charger_zones_supabase()
 if 'ventes' not in st.session_state:
-    st.session_state.ventes = charger_ventes()
+    st.session_state.ventes = charger_ventes_unifie()
 if 'panier' not in st.session_state:
     st.session_state.panier = []
 if 'pin' not in st.session_state:
@@ -1204,7 +1203,9 @@ def generer_facture_pdf(vente):
     pdf.set_x(52)
     pdf.set_font("Arial", '', 7.5)
     pdf.set_text_color(255, 255, 255)
-    pdf.cell(120, 5, "Produits 100% Naturels | Lome - Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.cell(120, 5, "Comptabilite Centrale - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_x(52)
+    pdf.cell(120, 5, f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}", new_x="LMARGIN", new_y="NEXT", align='L')
 
     # Ligne OR sous bandeau
     pdf.set_draw_color(*OR)
@@ -1216,11 +1217,12 @@ def generer_facture_pdf(vente):
     pdf.set_x(12)
     pdf.set_font("Arial", 'B', 17)
     pdf.set_text_color(*VERT)
-    pdf.cell(95, 10, "FACTURE", new_x="END", new_y="LAST", align='L')
-    # Numéro facture à droite
+    _agent_pdf = str(vente.get('Agent', vente.get('agent', vente.get('vendeur', ''))) or "").split("(")[0].strip()
+    pdf.cell(95, 10, f"FACTURE N° {vente.get('Code', '')}", new_x="END", new_y="LAST", align='L')
+    # Date et nom de l'agent (sans son code) a droite
     pdf.set_font("Arial", 'B', 10)
     pdf.set_text_color(*OR)
-    pdf.cell(91, 10, f"N° {vente.get('Code', '')} / {vente.get('Date','')[:10]}", new_x="LMARGIN", new_y="NEXT", align='R')
+    pdf.cell(91, 10, f"{str(vente.get('Date',''))[:10]} | {_agent_pdf}", new_x="LMARGIN", new_y="NEXT", align='R')
     pdf.set_draw_color(*OR)
     pdf.set_line_width(0.4)
     pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
@@ -1242,7 +1244,7 @@ def generer_facture_pdf(vente):
     pdf.set_xy(115, y_start+2)
     pdf.cell(80, 6, f"Date : {vente.get('Date','')}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(115)
-    pdf.cell(80, 6, f"Vendeur : {vente.get('Agent','')} ({vente.get('Code','')})", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(80, 6, f"Vendeur : {str(vente.get('Agent', vente.get('agent', vente.get('vendeur',''))) or '').split('(')[0].strip()}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(115)
     pdf.cell(80, 6, f"Zone : {vente.get('Zone','-')}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_y(y_start + 25)
@@ -1262,18 +1264,19 @@ def generer_facture_pdf(vente):
 
     pdf.set_font("Arial", '', 10)
     pdf.set_text_color(0, 0, 0)
-    lignes = vente.get("Ligues", [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte", 1), "Prix": vente.get("Prix Vente", vente.get("Prix", vente.get("Prix Unitaire", 0)))}])
+    lignes = vente.get("Lignes") or vente.get("Ligues") or [{"Produit": vente.get("Produit", vente.get("produit_nom","")), "Qte": vente.get("Qte", vente.get("quantite", 1)), "Prix": vente.get("Prix Vente", vente.get("Prix", vente.get("Prix Unitaire", vente.get("prix_unitaire_fcfa", 0))))}]
     for i, li in enumerate(lignes):
         if i % 2 == 0:
             pdf.set_fill_color(255, 255, 255)
         else:
             pdf.set_fill_color(*OR_CLAIR)
-        prix = li.get("Prix Vente", li.get("Prix", li.get("Prix Unitaire", 0)))
-        total_ligne = prix * li.get('Qte', 1)
+        prix = float(li.get("Prix Vente", li.get("Prix", li.get("Prix Unitaire", li.get("prix_unitaire_fcfa", li.get("prix_unitaire", 0))))) or 0)
+        _qte_li = int(float(li.get('Qte', li.get('quantite', 1)) or 1))
+        total_ligne = prix * _qte_li
         pdf.set_x(12)
-        pdf.cell(62, 10, f" {str(li.get('Produit',''))[:28]}", 1, 0, 'L', True)
-        pdf.cell(22, 10, str(li.get('Lot','-')), 1, 0, 'C', True)
-        pdf.cell(18, 10, str(li.get('Qte','')), 1, 0, 'C', True)
+        pdf.cell(62, 10, f" {str(li.get('Produit', li.get('produit_nom','')))[:28]}", 1, 0, 'L', True)
+        pdf.cell(22, 10, str(li.get('Lot', li.get('lot','-'))), 1, 0, 'C', True)
+        pdf.cell(18, 10, str(_qte_li), 1, 0, 'C', True)
         pdf.cell(38, 10, f"{prix} F", 1, 0, 'C', True)
         pdf.cell(46, 10, f"{total_ligne} F CFA", 1, 0, 'C', True)
         pdf.ln()
@@ -1298,6 +1301,26 @@ def generer_facture_pdf(vente):
     pdf.set_text_color(255, 255, 255)
     pdf.cell(86, 10, f"TOTAL : {vente.get('Total','')} F CFA - {vente.get('Paiement','')}", align='C')
     pdf.set_y(y_tot + 18)
+    if vente.get("Avance") is not None or vente.get("Restant") is not None:
+        pdf.set_x(112)
+        pdf.set_font("Arial", '', 10)
+        pdf.set_text_color(*GRIS_TEXTE)
+        pdf.cell(48, 8, "Avance payee :", new_x="END", new_y="LAST", align='R')
+        pdf.set_font("Arial", 'B', 10)
+        pdf.set_text_color(0, 0, 0)
+        pdf.cell(38, 8, f"{int(float(vente.get('Avance', 0) or 0))} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
+        pdf.set_x(112)
+        pdf.set_font("Arial", '', 10)
+        pdf.set_text_color(*GRIS_TEXTE)
+        pdf.cell(48, 8, "Restant a payer :", new_x="END", new_y="LAST", align='R')
+        pdf.set_font("Arial", 'B', 10)
+        pdf.set_text_color(0, 0, 0)
+        pdf.cell(38, 8, f"{int(float(vente.get('Restant', 0) or 0))} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
+        if vente.get("Statut"):
+            pdf.set_x(112)
+            pdf.set_font("Arial", 'B', 10)
+            pdf.set_text_color(*VERT)
+            pdf.cell(86, 8, f"STATUT : {vente.get('Statut','')}", new_x="LMARGIN", new_y="NEXT", align='R')
 
     # ===== PIED DE PAGE =====
     pdf.ln(8)
@@ -1858,96 +1881,8 @@ st.markdown(f"""
 df_stock = pd.DataFrame(st.session_state.stock)
 
 if menu == "Tableau de Bord APGIV":
-    # --- FIX PERSISTANCE V3 : Supabase ventes + ventes_items - COMPLET ---
-    try:
-        _rows_supa = supa_get("ventes") or []
-        _items_supa = supa_get("ventes_items") or []
-        # Regroupe les items par vente_id
-        _by_vente = {}
-        for _it in _items_supa:
-            _by_vente.setdefault(str(_it.get("vente_id")), []).append(_it)
-
-        _ventes_supa = []
-        for _v in _rows_supa:
-            _vid = str(_v.get("id"))
-            _its = _by_vente.get(_vid, [])
-            # Produit et Qte viennent de ventes_items, pas de ventes
-            _noms = []
-            _qte_tot = 0
-            _sous_tot = 0
-            for _x in _its:
-                _q = int(float(_x.get('quantite', 1) or 1))
-                _noms.append(f"{_x.get('produit_nom','')} x{_q}")
-                _qte_tot += _q
-                _sous_tot += int(float(_x.get('sous_total', 0) or 0))
-            # Date Supabase 2026-12-15T14:30 -> 15/12/2026 14:30
-            _d_raw = str(_v.get("date_vente", "") or "")
-            if len(_d_raw) >= 10 and _d_raw[4] == "-":
-                _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]}"
-                if len(_d_raw) >= 16:
-                    _d += f" {_d_raw[11:16]}"
-            else:
-                _d = _d_raw
-            _ventes_supa.append({
-                "Date": _d,
-                "Client": _v.get("nom_client") or _v.get("client") or "",
-                "Produit": ", ".join(_noms),
-                "Agent": _v.get("vendeur") or _v.get("agent") or "—",
-                "Qte": _qte_tot,
-                "Total": int(float(_v.get("total_fcfa") or _v.get("total") or _v.get("montant_total") or 0)),
-                "SousTotal": _sous_tot,
-                "Livraison": int(float(_v.get("livraison_fcfa") or _v.get("livraison") or 0)),
-                "Paiement": _v.get("mode_paiement") or _v.get("paiement") or "",
-                "Zone": _v.get("zone") or "", "Statut": _v.get("statut") or "",
-                "Code": _v.get("numero_facture") or _v.get("code") or "",
-                "Lot": _v.get("lot") or "",
-                "Telephone": _v.get("telephone_client") or _v.get("telephone") or "",
-                "Telep": _v.get("telephone_client") or _v.get("telephone") or "",
-            })
-        # DEDUPLICATION : une vente = une seule fois
-        # Clé = Date + Produit + Total + Qte
-        # Si la même vente existe dans Supabase ET dans la mémoire,
-        # on garde la version mémoire, elle est complète (Client, Paiement)
-        _dict_uniques = {}
-        for _vv in _ventes_supa:
-            _cle = (str(_vv.get("Date", ""))[:10], str(_vv.get("Produit", "")), str(_vv.get("Total", "")), str(_vv.get("Qte", "")))
-            _dict_uniques[_cle] = _vv
-        for _old in list(st.session_state.ventes or []):
-            if not _old.get("Produit"):
-                continue
-            _d_old = str(_old.get("Date", ""))
-            if len(_d_old) >= 10 and _d_old[4] == "-":
-                _d_old_cle = f"{_d_old[8:10]}/{_d_old[5:7]}/{_d_old[0:4]}"
-            else:
-                _d_old_cle = _d_old[:10]
-            _cle_old = (_d_old_cle, str(_old.get("Produit", "")), str(_old.get("Total", "")), str(_old.get("Qte", "")))
-            # Si Supabase dit ANNULEE, on garde ANNULEE, on n'écrase pas avec la vieille mémoire
-            _existant = _dict_uniques.get(_cle_old)
-            if _existant and "ANNUL" in str(_existant.get("Statut", "")).upper():
-                _old["Statut"] = "ANNULEE"
-                _old["statut"] = "ANNULEE"
-            _dict_uniques[_cle_old] = _old
-        _ventes_supa = list(_dict_uniques.values())
-        _ventes_supa = [v for v in _ventes_supa if "ANNUL" not in str(v.get("Statut", "")).upper() and "ANNUL" not in str(v.get("statut", "")).upper()]
-        # Normalise toutes les dates en 15/12/2026
-        for _vv in _ventes_supa:
-            _dd = str(_vv.get("Date", ""))
-            if len(_dd) >= 10 and _dd[4] == "-":
-                _vv["Date"] = f"{_dd[8:10]}/{_dd[5:7]}/{_dd[0:4]}" + (_dd[10:16] if len(_dd) >= 16 else "")
-        # Tri : plus récent en haut
-        def _cle_tri(_x):
-            try:
-                return __import__("datetime").datetime.strptime(str(_x.get("Date", ""))[:16], "%d/%m/%Y %H:%M")
-            except Exception:
-                try:
-                    return __import__("datetime").datetime.strptime(str(_x.get("Date", ""))[:10], "%d/%m/%Y")
-                except Exception:
-                    return __import__("datetime").datetime.min
-        _ventes_supa = sorted(_ventes_supa, key=_cle_tri, reverse=True)
-        st.session_state.ventes = _ventes_supa
-    except Exception:
-        pass
-    # --- FIN FIX  ---
+    # LANGAGE UNIQUE : Supabase seul, aucune fusion memoire (plus de doublons)
+    st.session_state.ventes = charger_ventes_unifie()
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_mois_nom = "— Aucune vente —"
@@ -2061,14 +1996,15 @@ if menu == "Tableau de Bord APGIV":
                     "produit_nom": it.get("Produit"),
                     "prix_unitaire_fcfa": int(it.get("Prix", it.get("prix_unitaire_fcfa", 0)) or 0),
                     "quantite": int(it.get("Qte", it.get("quantite", 1)) or 1),
-                    "sous_total": int(it.get("Total", it.get("sous_total", 0)) or 0),
+                    "sous_total": int(it.get("Total", it.get("sous_total", 0)) or 0) or int(it.get("Prix", 0) or 0) * int(it.get("Qte", 1) or 1),
                     "Lot": it.get("Lot", "-") or "-",
                 })
+            avance_calculee = sum([x["sous_total"] for x in panier_unifie]) + frais_liv
             try:
                 numero_facture, total_vente, restant, statut = creer_vente_unifie(
                     nom_agent, client_nom, client_tel,
-                    "",
-                    frais_liv, mode_paiement, avance,
+                    zone_sel,
+                    frais_liv, mode_paiement, avance_calculee,
                     panier_unifie
                 )
                 st.session_state.ventes = charger_ventes_unifie()
@@ -3130,6 +3066,7 @@ elif menu == "Comptabilite Centrale":
                                     except Exception as e:
                                         st.warning(f"Item non insere: {e}")
                             st.success(f"Vente {numero_facture} enregistree")
+                            st.session_state.ventes = charger_ventes_unifie()
                             vente_pdf.setdefault("type_client", "Particulier")
                             vente_pdf.setdefault("telephone", "")
                             for _it in st.session_state.panier_vente:
@@ -3210,10 +3147,10 @@ elif menu == "Comptabilite Centrale":
                     if not _credits2:
                         st.caption("Aucun crédit à corriger.")
                     else:
-                        _choix = {f"{r.get('client_nom','?')} - {r.get('numero_facture','?')} - Reste {float(r.get('restant_fcfa',0) or 0):,.0f} F": r for r in _credits2}
+                        _choix = {f"{r.get('nom_client','?')} - {r.get('numero_facture','?')} - Reste {float(r.get('restant_fcfa',0) or 0):,.0f} F": r for r in _credits2}
                         _label_choisi = st.selectbox("Choisir le crédit à corriger *", list(_choix.keys()))
                         _cr2 = _choix[_label_choisi]
-                        st.caption(f"Client : {_cr2.get('client_nom')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
+                        st.caption(f"Client : {_cr2.get('nom_client')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
                         with st.form("corriger_credit_unique"):
                             qui_corr_cr2 = st.text_input("Qui corrige ? *", placeholder="Ex: Diane")
                             code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001")
@@ -3695,7 +3632,7 @@ elif menu == "Compta Privee":
         # Transferts du jour (au cas où log manquant)
         # VENTES du jour depuis SUPABASE - c'est la vraie source
         try:
-            _ventes_sup = charger_ventes() or []
+            _ventes_sup = charger_ventes_unifie() or []
         except Exception:
             _ventes_sup = []
         for v in _ventes_sup:
