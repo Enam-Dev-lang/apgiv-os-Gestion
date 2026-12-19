@@ -1114,6 +1114,13 @@ if 'derniere_vente' not in st.session_state:
     st.session_state.derniere_vente = None
 if 'tel_PDG' not in st.session_state:
     st.session_state.tel_PDG = ""
+
+def _clean_pdf(s):
+    import unicodedata
+    s = str(s or "")
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
+    return s
+
 def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
@@ -1225,7 +1232,7 @@ def generer_facture_pdf(vente):
     pdf.set_text_color(255, 255, 255)
     pdf.set_draw_color(*VERT)
     pdf.set_x(12)
-    pdf.cell(62, 10, " Produit", 1, 0, 'L', True)
+    pdf.cell(62, 10, _clean_pdf(f"{" Produit"}"), 1, 0, 'L', True)
     pdf.cell(22, 10, "Lot", 1, 0, 'C', True)
     pdf.cell(18, 10, "Qte", 1, 0, 'C', True)
     pdf.cell(38, 10, "Prix U.", 1, 0, 'C', True)
