@@ -2067,7 +2067,7 @@ if menu == "Tableau de Bord APGIV":
             try:
                 numero_facture, total_vente, restant, statut = creer_vente_unifie(
                     nom_agent, client_nom, client_tel,
-                    "" if sim_zone == "-- Sans livraison --" else sim_zone,
+                    "",
                     frais_liv, mode_paiement, avance,
                     panier_unifie
                 )
