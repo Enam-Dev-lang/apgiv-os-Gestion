@@ -39,171 +39,6 @@ FOND = "#F7F8F5"
 SUPABASE_URL = st.secrets["supabase"]["url"]
 SUPABASE_KEY = st.secrets["supabase"]["key"]
 
-# ============ LANGAGE UNIQUE APGIV / SUPABASE - NE PLUS CHANGER ============
-# 1 table = 1 nom de colonne, partout. Plus de total / total_fcfa / montant_total.
-
-TABLES = {
-    "produits": "produits",
-    "ventes": "ventes",
-    "ventes_items": "ventes_items",
-    "agents": "agents",
-    "clients": "clients",
-    "zones_livraison": "zones_livraison",
-    "temoignages": "temoignages",
-    "parametres": "parametres",
-    "mouvements": "mouvements_stock",
-    "commandes": "commandes",
-    "lignes_commande": "lignes_commande",
-    "paiements": "paiements", # 1 seul nom, plus de stock_mouvements
-}
-
-# Vente dans Supabase -> toujours comme ça
-# ventes : numero_facture, date_vente, nom_client, telephone_client,
-# vendeur, zone, livraison_fcfa, total_fcfa,
-# avance_fcfa, restant_fcfa, statut, paiement, annulee
-
-# Item dans Supabase -> toujours comme ça
-# ventes_items : vente_id, produit_nom, prix_unitaire_fcfa, quantite, sous_total, lot
-
-# Produit dans Supabase -> toujours comme ça
-# produits : nom, prix_fcfa, prix_gros_fcfa, stock_actuel, lot, peremption, actif
-
-def vente_depuis_supabase(ligne_supabase, items_de_cette_vente=None):
-    v = ligne_supabase or {}
-    items_de_cette_vente = items_de_cette_vente or []
-    """Traduit 1 ligne Supabase ventes + ses items -> 1 ligne pour l'app.
-    Caisse, Tableau, Journal utilisent TOUS cette fonction. Plus de 3 copies."""
-    sous_total = sum([int(float(x.get("sous_total", 0) or 0)) for x in items_de_cette_vente])
-    livraison = int(float(v.get("livraison_fcfa", 0) or 0))
-    total = int(float(v.get("total_fcfa", 0) or 0))
-    if total == 0:
-        total = sous_total + livraison
-    d_raw = str(v.get("date_vente", "") or "")
-    if len(d_raw) >= 10 and d_raw[4] == "-":
-        d_aff = f"{d_raw[8:10]}/{d_raw[5:7]}/{d_raw[0:4]}"
-        if len(d_raw) >= 16:
-            d_aff += f" {d_raw[11:16]}"
-    else:
-        d_aff = d_raw
-    _premier = items_de_cette_vente[0] if items_de_cette_vente else {}
-    _lot = ", ".join([str(x.get("lot", "-")) for x in items_de_cette_vente]) if items_de_cette_vente else "-"
-    return {
-        "id": v.get("id"),
-        "numero_facture": v.get("numero_facture", "") or "",
-        "date": d_aff,
-        "date_vente": d_raw,
-        "agent": v.get("vendeur", "") or "",
-        "vendeur": v.get("vendeur", "") or "",
-        "nom_client": v.get("nom_client", "") or "",
-        "client_nom": v.get("nom_client", "") or "",
-        "tel_client": v.get("telephone_client", "") or "",
-        "client_tel": v.get("telephone_client", "") or "",
-        "telephone_client": v.get("telephone_client", "") or "",
-        "produit_nom": ", ".join([str(x.get("produit_nom", "")) for x in items_de_cette_vente]),
-        "quantite": sum([int(float(x.get("quantite", 0) or 0)) for x in items_de_cette_vente]),
-        "prix_unitaire_fcfa": int(float(_premier.get("prix_unitaire_fcfa", 0) or 0)),
-        "sous_total": int(sous_total),
-        "montant_total": int(total),
-        "total": int(total),
-        "total_fcfa": int(total),
-        "frais_livraison": int(livraison),
-        "frais_liv": int(livraison),
-        "livraison_fcfa": int(livraison),
-        "mode_paiement": v.get("mode_paiement") or v.get("paiement") or "Espèces",
-        "paiement": v.get("mode_paiement") or v.get("paiement") or "Espèces",
-        "avance": int(float(v.get("avance_fcfa", 0) or 0)),
-        "avance_fcfa": int(float(v.get("avance_fcfa", 0) or 0)),
-        "restant": int(float(v.get("restant_fcfa", 0) or 0)),
-        "restant_fcfa": int(float(v.get("restant_fcfa", 0) or 0)),
-        "statut": v.get("statut", "") or "",
-        "zone": v.get("zone", "") or "",
-        "lot": _lot,
-        "Lignes": [{"Produit": x.get("produit_nom", ""), "produit_nom": x.get("produit_nom", ""), "Qte": int(float(x.get("quantite", 1) or 1)), "quantite": int(float(x.get("quantite", 1) or 1)), "Prix": int(float(x.get("prix_unitaire_fcfa", 0) or 0)), "prix_unitaire_fcfa": int(float(x.get("prix_unitaire_fcfa", 0) or 0)), "sous_total": int(float(x.get("sous_total", 0) or 0)), "Total": int(float(x.get("sous_total", 0) or 0)), "Lot": x.get("lot", "-") or "-", "lot": x.get("lot", "-") or "-"} for x in items_de_cette_vente],
-        "Code": v.get("numero_facture", "") or "",
-        "Date": d_aff,
-        "Date_raw": d_raw,
-        "Client": v.get("nom_client", "") or "",
-        "Telephone": v.get("telephone_client", "") or "",
-        "Agent": v.get("vendeur", "") or "",
-        "Produit": ", ".join([f"{x.get('produit_nom','')} x{int(float(x.get('quantite',1) or 1))}" for x in items_de_cette_vente]),
-        "Qte": sum([int(float(x.get("quantite", 0) or 0)) for x in items_de_cette_vente]),
-        "SousTotal": int(sous_total),
-        "Livraison": int(livraison),
-        "Total": int(total),
-        "Avance": int(float(v.get("avance_fcfa", 0) or 0)),
-        "Restant": int(float(v.get("restant_fcfa", 0) or 0)),
-        "Statut": v.get("statut", "") or "",
-        "Paiement": v.get("mode_paiement") or v.get("paiement") or "Espèces",
-        "Zone": v.get("zone", "") or "",
-        "Annulee": bool(v.get("annulee", False)),
-        "Lot": ", ".join([str(x.get("lot", "-")) for x in items_de_cette_vente]) if items_de_cette_vente else "-",
-    }
-def charger_ventes_unifie():
-    """LA SEULE fonction pour charger les ventes. Caisse, Tableau, Journal l'appellent."""
-    try:
-        ventes_db = supa_get(TABLES["ventes"]) or []
-        items_db = supa_get(TABLES["ventes_items"]) or []
-    except Exception:
-        return []
-    by_vente = {}
-    for it in items_db:
-        by_vente.setdefault(str(it.get("vente_id")), []).append(it)
-    out = []
-    for v in ventes_db:
-        out.append(vente_depuis_supabase(v, by_vente.get(str(v.get("id")), [])))
-    out.sort(key=lambda x: x.get("Date_raw", ""), reverse=True)
-    return out
-
-def creer_vente_unifie(nom_agent, client_nom, client_tel, zone, frais_liv, mode_paiement, avance, panier_unifie):
-    """LA SEULE fonction pour creer une vente. Utilisee par la Caisse seulement.
-    Ordre : 1) ventes -> 2) ventes_items -> 3) stock SEULEMENT si 1 et 2 OK.
-    Si ca plante, elle leve une erreur, elle ne renvoie pas 'succes' en mentant."""
-    sous_total = sum([int(it.get("sous_total", 0) or 0) for it in panier_unifie])
-    total_vente = sous_total + int(frais_liv)
-    restant = int(total_vente - int(avance))
-    statut = "Payé" if restant <= 0 else ("Partiel" if int(avance) > 0 else "Crédit")
-    numero_facture = generer_numero_facture()
-    # 1) Vente
-    vente_creee = supa_insert("ventes", {
-        "numero_facture": numero_facture,
-        "date_vente": datetime.now().isoformat(timespec="seconds"),
-        "nom_client": client_nom.strip(),
-        "telephone_client": nettoyer_numero_tel(client_tel),
-        "vendeur": nom_agent.strip(),
-        "zone": zone,
-        "livraison_fcfa": int(frais_liv),
-        "total_fcfa": int(total_vente),
-        "avance_fcfa": int(avance),
-        "restant_fcfa": int(restant),
-        "statut": statut,
-        "mode_paiement": mode_paiement,
-        "type_client": "Particulier",
-        "annulee": False,
-    })
-    vente_id = vente_creee.get("id") if isinstance(vente_creee, dict) else None
-    if not vente_id:
-        raise Exception("Vente creee sans id retourne par Supabase. Stock inchange.")
-    # 2) Items - si 1 seul plante, on arrete tout
-    for it in panier_unifie:
-        _item_cree = supa_insert("ventes_items", {
-            "vente_id": vente_id,
-            "produit_nom": it.get("produit_nom"),
-            "prix_unitaire_fcfa": int(it.get("prix_unitaire_fcfa", 0) or 0),
-            "quantite": int(it.get("quantite", 0) or 0),
-            "sous_total": int(it.get("sous_total", 0) or 0),
-            "lot": it.get("Lot", "-") or "-",
-        })
-        if not _item_cree:
-            raise Exception("Ligne de vente non inseree dans ventes_items. Stock inchange.")
-    # 3) Stock - seulement maintenant
-    for it in panier_unifie:
-        prod = next((s for s in st.session_state.stock if s["Produit"] == it.get("produit_nom")), None)
-        if prod and prod.get("id"):
-            nouveau = int(prod.get("Stock", 0) or 0) - int(it.get("quantite", 0) or 0)
-            supa_update_stock(prod["id"], int(nouveau))
-            prod["Stock"] = int(nouveau)
-    return numero_facture, total_vente, restant, statut
-
 from fpdf import FPDF
 import urllib.parse
 
@@ -1114,13 +949,6 @@ if 'derniere_vente' not in st.session_state:
     st.session_state.derniere_vente = None
 if 'tel_PDG' not in st.session_state:
     st.session_state.tel_PDG = ""
-
-def _clean_pdf(s):
-    import unicodedata
-    s = str(s or "")
-    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
-    return s
-
 def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
@@ -1232,7 +1060,7 @@ def generer_facture_pdf(vente):
     pdf.set_text_color(255, 255, 255)
     pdf.set_draw_color(*VERT)
     pdf.set_x(12)
-    pdf.cell(62, 10, _clean_pdf(f"{" Produit"}"), 1, 0, 'L', True)
+    pdf.cell(62, 10, " Produit", 1, 0, 'L', True)
     pdf.cell(22, 10, "Lot", 1, 0, 'C', True)
     pdf.cell(18, 10, "Qte", 1, 0, 'C', True)
     pdf.cell(38, 10, "Prix U.", 1, 0, 'C', True)
@@ -1943,119 +1771,160 @@ if menu == "Tableau de Bord APGIV":
             st.warning("Code agent non reconnu - Voir Codes Agents")
             can_sell = False
         if st.button("✅ Confirmer Vente + Générer Facture", disabled=not can_sell, width='stretch', type="primary"):
-                    panier_unifie = []
-                    for it in st.session_state.panier:
-                        panier_unifie.append({
-                            "produit_nom": it.get("Produit"),
-                            "prix_unitaire_fcfa": int(it.get("Prix", 0) or 0),
-                            "quantite": int(it.get("Qte", 1) or 1),
-                            # Ton panier n'a pas de cle "Total" : sans Prix x Qte, sous_total = 0
-                            "sous_total": int(it.get("Total", 0) or 0) or int(it.get("Prix", 0) or 0) * int(it.get("Qte", 1) or 1),
-                            "Lot": it.get("Lot", "-") or "-",
-                        })
-                    avance_calculee = sum([x["sous_total"] for x in panier_unifie]) + frais_liv
+            for item in st.session_state.panier:
+                for s in st.session_state.stock:
+                    if s["Produit"] == item["Produit"]:
+                        s["Stock"] -= item["Qte"]
+                        if s.get("id"):
+                            try:
+                                supa_update_stock(s["id"], s["Stock"])
+                            except Exception as _e:
+                                st.warning(f"⚠️ {_e}")
+            # TABLEAU DE BORD - Vente directe, Payée, avec Facture PDF auto
+                            # Même structure que Comptabilité, mais paiement direct, pas crédit
+                            numero_facture = generer_numero_facture()
+                            date_vente = datetime.now().date()
+                            type_client = "Particulier"
+                            nom_client = client_nom if client_nom else "Client comptoir"
+                            tel_client = client_tel if client_tel else ""
+                            vendeur_v = nom_agent
+                            # NOUVEAU - On recalcule, on ne fait plus confiance à total_vente qui peut être à 0 au moment du clic
+                            total_recalcule = sous_total + frais_liv
+                            total = total_recalcule
+                            avance = total_recalcule
+                            restant = 0
+                            statut = "Paye"
+            
+                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut, "mode_paiement": mode_paiement}
+                            vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_recalcule, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
+
+                            try:
+                                vente_created = supa_insert("ventes", vente_data)
+                                vente_id = None
+                                if isinstance(vente_created, list) and len(vente_created) > 0:
+                                    vente_id = vente_created[0].get("id")
+                                elif isinstance(vente_created, dict):
+                                    vente_id = vente_created.get("id")
+            
+                                # NOUVEAU - Lecture robuste du panier Tableau, plus jamais 0
+                                def _prix(it):
+                                    for k in ["Prix", "Prix U.", "Prix Unitaire", "prix", "prix_unitaire", "prix_unitaire_fcfa", "PU", "prix_u"]:
+                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                            try:
+                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                            except Exception as _e:
+                                                st.warning(f"⚠️ {_e}")
+                                    return 0.0
+
+                                def _total_ligne(it, prix, qte):
+                                    for k in ["Total", "SousTotal", "sous_total", "montant", "total", "Total ligne"]:
+                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                            try:
+                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                            except Exception as _e:
+                                                st.warning(f"⚠️ {_e}")
+                                    return prix * qte
+
+                                def _lot(it):
+                                    for k in ["Lot", "lot", "N Lot", "N° Lot", "numero_lot"]:
+                                        if k in it and it.get(k):
+                                            return str(it.get(k))
+                                    return "-"
+
+                                if vente_id:
+                                    for it in st.session_state.panier:
+                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
+
+            
+                                st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
+            
+                                # On garde pour la Facture PDF + WhatsApp qui existent déjà juste après dans ton code
+                                # APRÈS - Facture PDF veut l'ancien format 'vente'
+                                st.session_state.derniere_vente = vente
+                                st.session_state.derniere_vente_data = vente_data
+                                st.session_state["derniere_vente_items"] = list(st.session_state.panier)
+                                st.session_state["derniere_vente_paiement"] = mode_paiement
+                                st.session_state["derniere_vente_livraison"] = frais_liv
+                                st.session_state["derniere_vente_zone"] = zone_sel
+                                st.session_state["derniere_vente_sous_total"] = sous_total
+            
+                                # NE TOUCHE PAS à ton code Facture PDF + WhatsApp juste après, il utilise derniere_vente
+            
+                            except Exception as e:
+                                st.error(f"Erreur Supabase : {e}")
+                                st.code(str(e))
+                                # Pour compatibilité Facture PDF + WhatsApp + ligne 1623, on garde aussi l'ancien format 'vente'
+            vente = {
+                "N Facture": numero_facture,
+                "numero_facture": numero_facture,
+                "Date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+                "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]),
+                "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]),
+                "SousTotal": sous_total,
+                "Livraison": frais_liv,
+                "Zone": zone_sel,
+                "Total": total_vente,
+                "Paiement": mode_paiement,
+                "Agent": nom_agent,
+                "Code": code_agent,
+                "Client": nom_client,
+                "Telephone": tel_client,
+                "Lignes": list(st.session_state.panier),
+                "Restant": 0,
+                "restant": 0,
+                "Statut": "Paye",
+                "statut": "Paye",
+            }
+
+            for a in st.session_state.agents:
+                if a["Code"]==code_agent:
+                    a["Commission"] += int(total_vente * 0.10)
                     try:
-                        numero_facture, total_vente, restant, statut = creer_vente_unifie(
-                            nom_agent, client_nom, client_tel, zone_sel,
-                            frais_liv, mode_paiement, avance_calculee, panier_unifie
-                        )
-                    except Exception as e:
-                        st.error(f"❌ Vente NON enregistree. Stock inchange. Erreur : {e}")
-                    if st.button("✅ Confirmer Vente + Générer Facture", disabled=not can_sell, width='stretch', type="primary"):
-                        panier_unifie = []
-                        for it in st.session_state.panier:
-                            panier_unifie.append({
-                                "produit_nom": it.get("Produit"),
-                                "prix_unitaire_fcfa": int(it.get("Prix", 0) or 0),
-                                "quantite": int(it.get("Qte", 1) or 1),
-                                # Ton panier n'a pas de cle "Total" : sans Prix x Qte, sous_total = 0
-                                "sous_total": int(it.get("Total", 0) or 0) or int(it.get("Prix", 0) or 0) * int(it.get("Qte", 1) or 1),
-                                "Lot": it.get("Lot", "-") or "-",
-                            })
-                        avance_calculee = sum([x["sous_total"] for x in panier_unifie]) + frais_liv
-                        try:
-                            numero_facture, total_vente, restant, statut = creer_vente_unifie(
-                                nom_agent, client_nom, client_tel, zone_sel,
-                                frais_liv, mode_paiement, avance_calculee, panier_unifie
-                            )
-                        except Exception as e:
-                            st.error(f"❌ Vente NON enregistree. Stock inchange. Erreur : {e}")
-                            st.stop()
-
-                        # TABLEAU DE BORD - Vente directe, Payée, avec Facture PDF auto
-            # Même structure que Comptabilité, mais paiement direct, pas crédit
-            # La vente est DEJA dans Supabase via creer_vente_unifie : on ne reinsere pas.
-                        nom_client = client_nom if client_nom else "Client comptoir"
-                        tel_client = client_tel if client_tel else ""
-                        vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": restant, "restant": restant, "Statut": statut, "statut": statut}
-
-                        st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
-
-                        # On garde pour la Facture PDF + WhatsApp qui existent déjà juste après dans ton code
-                        # APRÈS - Facture PDF veut l'ancien format 'vente'
-                        st.session_state.derniere_vente = vente
-                        st.session_state["derniere_vente_items"] = list(st.session_state.panier)
-                        st.session_state["derniere_vente_paiement"] = mode_paiement
-                        st.session_state["derniere_vente_livraison"] = frais_liv
-                        st.session_state["derniere_vente_zone"] = zone_sel
-                        st.session_state["derniere_vente_sous_total"] = sous_total
-
-            # NE TOUCHE PAS à ton code Facture PDF + WhatsApp juste après, il utilise derniere_vente
-
-                                # TABLEAU DE BORD - Vente directe, Payée, avec Facture PDF auto
-                    # Même structure que Comptabilité, mais paiement direct, pas crédit
-                    # La vente est DEJA dans Supabase via creer_vente_unifie : on ne reinsere pas.
-                    nom_client = client_nom if client_nom else "Client comptoir"
-                    tel_client = client_tel if client_tel else ""
-                    vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": restant, "restant": restant, "Statut": statut, "statut": statut}
-
-                    st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
-
-                    # On garde pour la Facture PDF + 【entity-WhatsApp¦canonical_name=WhatsApp】 qui existent déjà juste après dans ton code
-                    # APRÈS - Facture PDF veut l'ancien format 'vente'
-                    st.session_state.derniere_vente = vente
-                    st.session_state["derniere_vente_items"] = list(st.session_state.panier)
-                    st.session_state["derniere_vente_paiement"] = mode_paiement
-                    st.session_state["derniere_vente_livraison"] = frais_liv
-                    st.session_state["derniere_vente_zone"] = zone_sel
-                    st.session_state["derniere_vente_sous_total"] = sous_total
-
-                    # NE TOUCHE PAS à ton code Facture PDF + 【entity-WhatsApp¦canonical_name=WhatsApp】 juste après, il utilise derniere_vente
-
-                    if choix_client == "-- Nouveau client --":
-                        try:
-                            supa_insert("clients", {"nom": client_nom, "telephone": client_tel, "quartier": "", "ville": "Lome", "type_client": "Particulier"})
-                            st.session_state.clients = charger_clients_supabase()
-                        except Exception as _e:
-                            st.warning(f"⚠ {_e}")
-                    st.session_state.ventes = charger_ventes_unifie()
-                    st.session_state.panier = []
-                    sync_ventes_auto_caisse()
-                    st.success(f"Vente confirmée pour {client_nom} - {len(vente['Lignes'])} produits - Total {total_vente} F")
-                    st.rerun()
-                    if st.session_state.derniere_vente:
-                        v = st.session_state.derniere_vente
-                        pdf_path = generer_facture_pdf(v)
-                        if pdf_path:
-                            with open(pdf_path, "rb") as f:
-                                st.download_button("📄 Télécharger Facture Pro PDF avec Logo Officiel", data=f, file_name=f"Facture_{v['Client']}.pdf", mime="application/pdf", width='stretch')
-                        tel_clean = nettoyer_numero_tel(v.get('Telephone', ''))
-                        msg = f"Bonjour {v['Client']} - Merci chez APGIV OS Gestion - {v['Produit']} x{v['Qte']} = {v['SousTotal']}F + Livraison {v['Livraison']}F = Total {v['Total']}F CFA - Zone {v['Zone']} - Paiement {v['Paiement']}. Votre facture PDF avec logo officiel est prete. L'Excellence au Naturel"
-                        wa_link = f"https://wa.me/{tel_clean}?text={urllib.parse.quote(msg)}"
-                        st.link_button(f"📱 Envoyer Facture - {v['Telephone']}", wa_link, width='stretch')
+                        if a.get("id"):
+                            supa_update("agents", "id", a["id"], {"commission_fcfa": int(a["Commission"])})
+                    except Exception as _e:
+                        st.warning(f"⚠️ {_e}")
+            if choix_client == "-- Nouveau client --":
+                try:
+                    supa_insert("clients", {"nom": client_nom, "telephone": client_tel, "quartier": "", "ville": "Lome", "type_client": "Particulier"})
+                    st.session_state.clients = charger_clients_supabase()
+                except Exception as _e:
+                    st.warning(f"⚠️ {_e}")
+            try:
+                #cmd = supa_insert("commandes", {"numero": f"APG-{datetime.now().strftime('%Y%m%d%H%M%S')}", "canal": "siege", "statut": "payee", "sous_total_fcfa": sous_total, "frais_livraison_fcfa": frais_liv, "total_fcfa": total_vente, "adresse": f"{client_nom} - {zone_sel}"})
+                #for item in st.session_state.panier:
+                #    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix Vente"]})
+                #supa_insert("paiements", {"commande_id": cmd["id"], "montant_fcfa": total_vente, "methode": mode_paiement, "reference": f"{code_agent}-{datetime.now().strftime('%H%M%S')}"})
+                pass
+            except Exception as e:
+                st.warning(f"Vente sauvée en local, Supabase : {e}")
+            st.session_state.panier = []
+            sync_ventes_auto_caisse()
+            st.success(f"Vente confirmée pour {client_nom} - {len(vente['Lignes'])} produits - Total {total_vente} F")
+            st.rerun()
+        if st.session_state.derniere_vente:
+            v = st.session_state.derniere_vente
+            pdf_path = generer_facture_pdf(v)
+            if pdf_path:
+                with open(pdf_path, "rb") as f:
+                    st.download_button("📄 Télécharger Facture Pro PDF avec Logo Officiel", data=f, file_name=f"Facture_{v['Client']}.pdf", mime="application/pdf", width='stretch')
+            tel_clean = nettoyer_numero_tel(v.get('Telephone',''))
+            msg = f"Bonjour {v['Client']} - Merci chez APGIV OS Gestion - {v['Produit']} x{v['Qte']} = {v['SousTotal']}F + Livraison {v['Livraison']}F = Total {v['Total']}F CFA - Zone {v['Zone']} - Paiement {v['Paiement']}. Votre facture PDF avec logo officiel est prete. L'Excellence au Naturel"
+            wa_link = f"https://wa.me/{tel_clean}?text={urllib.parse.quote(msg)}"
+            st.link_button(f"📱 Envoyer Facture - {v['Telephone']}", wa_link, width='stretch')
     if st.session_state.panier:
-       st.markdown("### 🛒 Panier du client")
-    df_panier = pd.DataFrame([{
-    "Produit": i.get("Produit"),
-    "Type": i.get("Type"),
-    "Prix Appliqué": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0),
-    "Qte": int(i.get("Qte", 1)),
-    "Sous-total": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0) * int(i.get("Qte", 1))
-    } for i in st.session_state.panier])
-    st.dataframe(df_panier, use_container_width=True, hide_index=True)
-    if st.button("🗑 Vider le panier"):
-        st.session_state.panier = []
-        st.rerun()
+        st.markdown("### 🛒 Panier du client")
+        df_panier = pd.DataFrame([{
+        "Produit": i.get("Produit"),
+        "Type": i.get("Type"),
+        "Prix Appliqué": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0),
+        "Qte": int(i.get("Qte", 1)),
+        "Sous-total": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0) * int(i.get("Qte", 1))
+        } for i in st.session_state.panier])
+        st.dataframe(df_panier, use_container_width=True, hide_index=True)
+        if st.button("🗑 Vider le panier"):
+            st.session_state.panier = []
+            st.rerun()
     if st.session_state.ventes:
         st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
         _c1, _c2, _c3 = st.columns(3)
