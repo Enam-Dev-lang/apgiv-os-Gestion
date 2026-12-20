@@ -1081,6 +1081,20 @@ def sync_ventes_auto_caisse():
     today_str = str(date.today())
     all_data = load_caisse()
     today_data = get_today_data_caisse(all_data, today_str)
+    today_data.setdefault("ouverture", {m: 0 for m in METHODS_CAISSE})
+    today_data.setdefault("ventes_auto", {m: 0 for m in METHODS_CAISSE})
+    today_data.setdefault("ventes_manuelles", [])
+    today_data.setdefault("depenses", [])
+    today_data.setdefault("transferts", [])
+    today_data.setdefault("ouverture_par", "")
+    today_data.setdefault("ouverture_code", "")
+    today_data.setdefault("heure_ouverture", "")
+    today_data.setdefault("cloture", False)
+    today_data.setdefault("heure_cloture", "")
+    today_data.setdefault("cloture_par", "")
+    today_data.setdefault("comptage_reel", {})
+    today_data.setdefault("ecarts", {})
+    today_data.setdefault("logs", [])
     ventes_auto = {m: 0 for m in METHODS_CAISSE}
     jour = datetime.now().strftime("%d/%m/%Y")
     try:
@@ -2462,7 +2476,7 @@ elif menu == "Comptabilite Centrale":
     st.divider()
     tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
     with tabs[0]:
-        if today_data["ouverture_par"]:
+        if today_data("ouverture_par", ""):
             st.success(f"Ouvert à {today_data['heure_ouverture']} par {today_data['ouverture_par']}")
             _ouv = today_data.get("ouverture", {}) or {}
             _o1, _o2, _o3, _o4 = st.columns(4)
