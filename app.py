@@ -2476,7 +2476,7 @@ elif menu == "Comptabilite Centrale":
     st.divider()
     tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
     with tabs[0]:
-        if today_data("ouverture_par", ""):
+        if today_data.get("ouverture_par", ""):
             st.success(f"Ouvert à {today_data['heure_ouverture']} par {today_data['ouverture_par']}")
             _ouv = today_data.get("ouverture", {}) or {}
             _o1, _o2, _o3, _o4 = st.columns(4)
