@@ -13,7 +13,6 @@ import base64
 import tempfile
 import requests
 from datetime import datetime, date
-
 try:
     import gspread
     from google.oauth2.service_account import Credentials
@@ -22,29 +21,23 @@ except ImportError:
     gspread = None
     Credentials = None
     HAS_GSPREAD = False
-
 try:
     from fpdf import FPDF
     HAS_FPDF = True
 except ImportError:
     FPDF = None
     HAS_FPDF = False
-
 LOGO_PATH = "assets/Logo.png"
 VERT_FONCE = "#062914"
 VERT = "#0E4D2E"
 OR = "#C8A040"
 FOND = "#F7F8F5"
-
 SUPABASE_URL = st.secrets["supabase"]["url"]
 SUPABASE_KEY = st.secrets["supabase"]["key"]
-
-from fpdf import FPDF
 import urllib.parse
 
 WHATSAPP_APGIV = "22890020232"
 TEL_SERVICE_CLIENT = "90 98 11 91 / 99 12 88 18"
-
 
 def generer_facture_pdf_apgiv(vente, items):
     pdf = FPDF()
@@ -134,7 +127,6 @@ def generer_numero_facture():
                 try:
                     suffix = num.replace(prefix, "").strip()
                     n = int(suffix.split("-")[-1])
-                    # Si n > 9999, c'est un ancien numéro heure 102126, on l'ignore
                     if n > 9999:
                         continue
                     if n > max_num:
@@ -146,9 +138,7 @@ def generer_numero_facture():
     except Exception:
         return f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S-%f')}"
 
-
 # --- CODE URGENCE : chargement après les fonctions supa_ ---
-
 def _supa_headers():
     return {
         "apikey": SUPABASE_KEY,
@@ -177,7 +167,6 @@ def supa_get_where(table, col, val):
     except Exception:
         return []
 
-
 def supa_insert(table, data):
     _h = _supa_headers()
     _h["Prefer"] = "return=representation"
@@ -199,17 +188,10 @@ def supa_insert(table, data):
         return None
 
 def supa_update(table, id_col, id_val, data):
-    # CORRECTION : encoder id_val pour le filtre eq. (ex: cle avec caracteres speciaux)
     id_val_enc = urllib.parse.quote(str(id_val), safe='')
     r = requests.patch(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}", json=data, headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return r.json()
-
-def supa_delete(table, id_col, id_val):
-    import urllib.parse as _up
-    _enc = _up.quote(str(id_val), safe='')
-    r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{_enc}", headers=_supa_headers(), timeout=30)
-    return r.status_code in (200, 204)
 
 def supa_update_stock(pid, stock):
     return supa_update("produits", "id", pid, {"stock_actuel": stock})
@@ -228,27 +210,23 @@ def supa_delete_where_nom_not(table, nom_garde):
 # --- CHARGEMENT CODE URGENCE DEPUIS SUPABASE ---
 if "CODE_URGENCE_PDG" not in st.session_state:
     st.session_state["CODE_URGENCE_PDG"] = "URG-pdg-2026"
-    try:
-        _rows = supa_get("parametres")
-        for _r in _rows:
-            if _r.get("cle") == "CODE_URGENCE_PDG":
-                st.session_state["CODE_URGENCE_PDG"] = _r.get("valeur")
-                break
-    except Exception:
-        pass
+try:
+    _rows = supa_get("parametres")
+    for _r in _rows:
+        if _r.get("cle") == "CODE_URGENCE_PDG":
+            st.session_state["CODE_URGENCE_PDG"] = _r.get("valeur")
+            break
+except Exception:
+    pass
 CODE_URGENCE_PDG = st.session_state["CODE_URGENCE_PDG"]
-
 
 # --- VÉRIFICATION UNIVERSELLE : PDG OU URGENCE ---
 def verifier_acces(code_saisi, nom_agent=""):
-    # 1. C'est le PDG ?
     if code_saisi == st.secrets.get("PDG_PASSWORD", "") and code_saisi != "":
         return True, "PDG", False
-    # 2. C'est le Code Urgence + Nom agent ?
     if code_saisi == st.session_state.get("CODE_URGENCE_PDG", "") and code_saisi != "" and nom_agent.strip() != "":
         return True, f"🚨 {nom_agent} EN URGENCE", True
     return False, "", False
-
 
 def charger_produits_supabase():
     try:
@@ -277,20 +255,18 @@ def supa_delete(table, id_col, id_val):
     r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", headers=_supa_headers(), timeout=15)
     r.raise_for_status()
     return True
+
 import json
 
 def charger_ventes():
-    # UNE SEULE SOURCE : Supabase ventes + ventes_items. Plus de parametres / ventes_json.
     try:
         ventes_db = supa_get("ventes") or []
         items_db = supa_get("ventes_items") or []
     except Exception:
         return []
-
     by_vente = {}
     for it in items_db:
         by_vente.setdefault(it.get("vente_id"), []).append(it)
-
     out = []
     for v in ventes_db:
         its = by_vente.get(v.get("id"), [])
@@ -318,8 +294,6 @@ def charger_ventes():
         })
     out.sort(key=lambda x: x["Date"], reverse=True)
     return out
-
-
 
 def sauvegarder_ventes():
     try:
@@ -368,376 +342,100 @@ def alerter_pdg(message, vente_code):
         "lu": False
     })
     sauvegarder_journal(journal[:200])
-
 def page_historique_ventes():
-    st.header("🧾 Historique des Ventes - Modifier / Annuler / Retélécharger")
-    try:
-        _prods = charger_produits_supabase()
-        if _prods:
-            st.session_state["produits"] = _prods
-    except Exception:
-        pass
-    if not st.session_state.get("produits"):
-        try:
-            _rows = supa_get("produits") or []
-            _out = [{"id": _p.get("id"), "Produit": _p.get("nom", ""), "Prix Unitaire": _p.get("prix_fcfa", 0), "Stock": _p.get("stock_actuel", 0)} for _p in _rows]
-            if _out:
-                st.session_state["produits"] = _out
-        except Exception:
-            pass
-
-    # ===== ALERTE PDG =====
-    journal = charger_journal()
-    non_lus = [j for j in journal if not j.get("lu")]
-    if non_lus:
-        st.warning(f"🔔 {len(non_lus)} modification(s) / annulation(s) à vérifier par le PDG !")
-        with st.expander("📋 Voir le journal des modifications et annulations"):
-            for j in journal[:30]:
-                icone = "✅ Lu" if j.get("lu") else "🔴 Non lu"
-                st.write(f"{icone} | 📅 {j.get('date', '')} | 👤 {j.get('qui', '')} | Vente {j.get('vente', '')} | {j.get('message', '')}")
-            if st.button("✅ Marquer tout comme lu (PDG)"):
-                for j in journal:
-                    j["lu"] = True
-                sauvegarder_journal(journal)
-                st.rerun()
-
-    # ===== CHARGEMENT - UNE SEULE SOURCE : ventes + ventes_items =====
-    ventes = []
+    st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">HISTORIQUE VENTES - MODIFIER / ANNULER / RETELECHARGER</div></div>', unsafe_allow_html=True)
     try:
         _rows = supa_get("ventes") or []
-        # REGLE CREDIT : Historique = seulement Paye / Solde. Credit en cours reste dans Credit en cours
-        def _est_credit_en_cours_h(v):
-            _s = str(v.get("statut", v.get("Statut", "")) or "").upper()
-            _r = float(v.get("restant_fcfa", v.get("restant", v.get("reste_a_payer", 0))) or 0)
-            if "CREDIT" in _s or "PARTIEL" in _s:
-                return True
-            if _r > 0:
-                return True
-            return False
-        _rows = [v for v in _rows if not _est_credit_en_cours_h(v)]
-        _by_vente = {}
-        _all_items = supa_get("ventes_items") or []
-        for _v_tmp in _rows:
-            _vid = str(_v_tmp.get("id"))
-            _items = []
-            try:
-                _items = supa_get_where("ventes_items", "vente_id", _vid) or []
-            except Exception:
-                _items = []
-            if not _items:
-                # Filet : si par vente ça ne marche pas, on filtre dans le tout
-                _items = [it for it in _all_items if str(it.get("vente_id")) == _vid]
-            _by_vente[_v_tmp.get("id")] = _items
-            _by_vente[_vid] = _items
-        _vus = set()
-        for _v in _rows:
-            _vid = _v.get("id")
-            if _vid in _vus:
-                continue
-            _vus.add(_vid)
-            _lignes = []
-            for _it in _by_vente.get(_vid, []):
-                _prix = float(_it.get("prix_unitaire_fcfa", 0) or 0)
-                _qte = int(float(_it.get("quantite", 1) or 1))
-                _sous = float(_it.get("sous_total", 0) or 0) or (_prix * _qte)
-                _lignes.append({"Produit": _it.get("produit_nom", ""), "Prix": _prix, "Qte": _qte, "sous_total": _sous})
-
-            # FILET FINAL : si ventes_items est vide, on reconstruit depuis ventes elle-même
-            if not _lignes:
-                _prod = _v.get("Produit") or _v.get("produit") or ""
-                _qte2 = int(float(_v.get("Qte") or _v.get("qte") or 1))
-                _sous_v = float(_v.get("SousTotal") or _v.get("sous_total") or 0)
-                if _prod:
-                    _prix2 = int(_sous_v / _qte2) if _qte2 and _sous_v else 0
-                    _lignes = [{"Produit": _prod, "Prix": _prix2, "Qte": _qte2, "sous_total": int(_sous_v)}]
-
-            _liv = float(_v.get("livraison_fcfa", _v.get("livraison", 0)) or 0)
-            _sous_calc = sum(l["sous_total"] for l in _lignes)
-            _total_db = float(_v.get("total_fcfa", _v.get("total", 0)) or 0)
-            # FIX LIVRAISON
-            if _liv == 0 and _total_db != 0 and _sous_calc != 0 and _total_db > _sous_calc:
-                _liv = _total_db - _sous_calc
-            _total = int(_total_db) if _total_db else int(_sous_calc + _liv)
-            ventes.append({
-                "id": _vid, "Code": _v.get("numero_facture", ""), "numero_facture": _v.get("numero_facture", ""),
-                "Client": _v.get("nom_client", "") or "", "Telephone": _v.get("telephone_client", _v.get("telephone", "")) or "",
-                "Date": _v.get("date_vente", "") or "", "Agent": _v.get("vendeur", _v.get("agent", "")) or "",
-                "Zone": _v.get("zone", "") or "", "Livraison": int(_liv), "Total": _total,
-                "Paiement": _v.get("paiement", "Espèces") or "Espèces",
-                "Restant": int(float(_v.get("restant_fcfa", _v.get("restant", _v.get("montant_restant", 0))) or 0)),
-                "Statut": _v.get("statut", "VALIDEE") or "VALIDEE",
-                "Motif_annulation": _v.get("motif_annulation", "") or "", "Annulee_le": _v.get("annulee_le", "") or "",
-                "Annulee_par": _v.get("annulee_par", "") or "", "Total_avant_annulation": _v.get("total_avant_annulation", "") or "",
-                "Lignes": _lignes,
-            })
-    except Exception as e:
-        st.error(f"Impossible de charger l'Historique depuis Supabase : {e}")
-        return
-
+        _items = supa_get("ventes_items") or []
+    except Exception:
+        _rows, _items = [], []
+    _by_vente = {}
+    for _it in _items:
+        _by_vente.setdefault(str(_it.get("vente_id")), []).append(_it)
+    ventes = []
+    for _v in _rows:
+        _vid = str(_v.get("id"))
+        _its = _by_vente.get(_vid, [])
+        _noms = ", ".join([f"{x.get('produit_nom','')} x{int(float(x.get('quantite',1) or 1))}" for x in _its])
+        _qte = sum([int(float(x.get('quantite',0) or 0)) for x in _its])
+        _sous = sum([int(float(x.get('sous_total',0) or 0)) for x in _its])
+        _d_raw = str(_v.get("date_vente","") or "")
+        _d = _d_raw
+        if len(_d_raw) >= 10 and _d_raw[4] == "-":
+            _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]}" + (_d_raw[10:16] if len(_d_raw) >= 16 else "")
+        ventes.append({
+            "id": _v.get("id"), "Code": _v.get("numero_facture",""), "numero_facture": _v.get("numero_facture",""),
+            "Date": _d, "Client": _v.get("nom_client","") or "", "Telephone": _v.get("telephone_client","") or "",
+            "Agent": _v.get("vendeur","") or "", "Zone": _v.get("zone","") or "",
+            "Produit": _noms, "Qte": _qte, "SousTotal": _sous,
+            "Livraison": int(float(_v.get("livraison_fcfa",0) or 0)),
+            "Total": int(float(_v.get("total_fcfa",0) or 0)),
+            "Paiement": _v.get("mode_paiement","") or "",
+            "Statut": _v.get("statut","") or "", "statut": _v.get("statut","") or "",
+            "Avance": int(float(_v.get("avance_fcfa",0) or 0)), "Restant": int(float(_v.get("restant_fcfa",0) or 0)),
+            "Lignes": _its,
+        })
+    ventes = sorted(ventes, key=lambda x: str(x.get("Date","")), reverse=True)
     if not ventes:
         st.info("Aucune vente pour le moment.")
         return
-
-    # ===== FILTRES =====
-    recherche = st.text_input("🔍 Rechercher (client, téléphone, N° facture)")
-    ventes_filtrees = ventes
+    recherche = st.text_input("🔍 Rechercher (client, téléphone, N° facture, produit)", key="rech_hist")
+    filtre = st.selectbox("Afficher :", ["Toutes les ventes", "✅ Payées (Restant = 0)", "💳 Crédit en cours (Restant > 0)", "❌ Annulées"], key="filtre_hist")
+    vf = ventes
     if recherche:
-        ventes_filtrees = [v for v in ventes_filtrees if recherche.lower() in str(v).lower()]
-    filtre = st.selectbox("Afficher :", ["Toutes les ventes", "✅ Ventes payées (Restant = 0)", "💳 Ventes à crédit (Restant > 0)"], key="filtre_paiement_historique")
-    if filtre == "✅ Ventes payées (Restant = 0)":
-        ventes_filtrees = [v for v in ventes_filtrees if v.get("Restant", 0) == 0]
-    elif filtre == "💳 Ventes à crédit (Restant > 0)":
-        ventes_filtrees = [v for v in ventes_filtrees if v.get("Restant", 0) > 0]
-    if not ventes_filtrees:
-        st.info("Aucune vente trouvée pour cette recherche.")
+        vf = [v for v in vf if recherche.lower() in str(v).lower()]
+    if filtre == "✅ Payées (Restant = 0)":
+        vf = [v for v in vf if int(v.get("Restant",0) or 0) == 0 and "ANNUL" not in str(v.get("Statut","")).upper()]
+    elif filtre == "💳 Crédit en cours (Restant > 0)":
+        vf = [v for v in vf if int(v.get("Restant",0) or 0) > 0]
+    elif filtre == "❌ Annulées":
+        vf = [v for v in vf if "ANNUL" in str(v.get("Statut","")).upper()]
+    if not vf:
+        st.info("Aucune vente trouvée pour ce filtre.")
         return
-
-    for vrai_idx, vente in enumerate(reversed(ventes_filtrees)):
-        est_annulee = vente.get("Statut") == "ANNULEE"
-        titre = f"{'❌ ANNULÉE' if est_annulee else '✅'} 📄 {vente.get('Code', '')} | {vente.get('Client', '')}"
-        if est_annulee:
-            titre += f" | Motif: {vente.get('Motif_annulation', '')}"
+    st.caption(f"{len(vf)} vente(s) | Total : {sum(int(v.get('Total',0) or 0) for v in vf if 'ANNUL' not in str(v.get('Statut','')).upper()):,} F")
+    for idx, vente in enumerate(vf):
+        est_annulee = "ANNUL" in str(vente.get("Statut","")).upper()
+        emoji = "❌ ANNULÉE" if est_annulee else "✅"
+        titre = f"{emoji} 📄 {vente.get('Code','')} | {vente.get('Client','')} | {vente.get('Total',0):,} F | {vente.get('Date','')}"
         with st.expander(titre):
-            st.write(f"**Client :** {vente.get('Client', '')} - {vente.get('Telephone', '')}")
-            st.write(f"**Vendeur :** {vente.get('Agent', '')} | **Zone :** {vente.get('Zone', '')}")
+            st.write(f"**Client :** {vente.get('Client','')} - {vente.get('Telephone','')}")
+            st.write(f"**Vendeur :** {vente.get('Agent','')} | **Zone :** {vente.get('Zone','')} | **Paiement :** {vente.get('Paiement','')}")
+            st.write(f"**Produits :** {vente.get('Produit','') or '—'}")
+            st.write(f"**Qte :** {vente.get('Qte',0)} | **Sous-total :** {vente.get('SousTotal',0):,} F | **Livraison :** {vente.get('Livraison',0):,} F | **TOTAL : {vente.get('Total',0):,} F**")
+            st.write(f"**Avance :** {vente.get('Avance',0):,} F | **Restant :** {vente.get('Restant',0):,} F | **Statut :** {vente.get('Statut','')}")
+            pdf_path = generer_facture_pdf(vente)
+            if pdf_path:
+                with open(pdf_path, "rb") as f:
+                    st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code','')}.pdf", key=f"pdf_hist_{vente.get('id','')}_{idx}", width="stretch")
             if est_annulee:
-                st.error(f"Vente annulée le {vente.get('Annulee_le', '')} par {vente.get('Annulee_par', '')} - Motif : {vente.get('Motif_annulation', '')} - Total avant annulation : {vente.get('Total_avant_annulation', '')} F")
-            st.write("**Produits :**")
-            lignes = vente.get("Lignes", []) or []
-            if not lignes:
-                st.write("- ⚠ Produits perdus : vente sauvée sans lignes dans ventes_items. Total en base conservé.")
-            for li in lignes:
-                st.write(f"- {li.get('Produit', '')} | Lot: {li.get('Lot', '-')} | Qte: {li.get('Qte', 1)} | {int(float(li.get('Prix', 0) or 0))} F | Total ligne: {int(float(li.get('sous_total', 0) or 0))} F")
-            _liv_aff = int(vente.get("Livraison", 0) or 0)
-            _tot_aff = int(vente.get("Total", 0) or 0)
-            if _tot_aff == 0 and lignes:
-                _tot_aff = sum(int(l.get("sous_total", 0) or 0) for l in lignes) + _liv_aff
-                vente["Total"] = _tot_aff
-            st.write(f"**Livraison :** {_liv_aff} F | **TOTAL : {_tot_aff} F CFA**")
-            if est_annulee:
-                pdf_path = generer_facture_pdf(vente)
-                if pdf_path:
-                    with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF (Annulée)", f, file_name=f"Facture_ANNULEE_{vente.get('Code', '')}.pdf", key=f"pdf_ann_{vente.get('id', '')}_{vrai_idx}")
+                st.error("Vente annulée - elle ne compte plus dans le CA ni dans le Journal.")
                 continue
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                pdf_path = generer_facture_pdf(vente)
-                if pdf_path:
-                    with open(pdf_path, "rb") as f:
-                        st.download_button("📄 Retélécharger PDF", f, file_name=f"Facture_{vente.get('Code', '')}.pdf", key=f"pdf_{vente.get('id', '')}_{vrai_idx}")
-            with col2:
-                if st.button("✏ Modifier", key=f"mod_{vente.get('id', '')}_{vrai_idx}"):
-                    st.session_state[f"edit_{vrai_idx}"] = True
-                    st.session_state[f"annuler_{vrai_idx}"] = False
-            with col3:
-                if st.button("🗑 Annuler Vente", key=f"ann_{vente.get('id', '')}_{vrai_idx}"):
-                    st.session_state[f"annuler_{vrai_idx}"] = True
-                    st.session_state[f"edit_{vrai_idx}"] = False
-
-            # ===== MODIFIER =====
-            if st.session_state.get(f"edit_{vrai_idx}"):
-                st.markdown("---")
-                st.subheader(f"✏ Modifier la vente {vente.get('Code', '')}")
-                ancien_total = int(vente.get("Total", 0) or 0)
-                ancien_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in lignes])
-                nouveau_client = st.text_input("Client", vente.get("Client", ""), key=f"cli_{vrai_idx}")
-                nouveau_tel = st.text_input("Téléphone", vente.get("Telephone", ""), key=f"tel_{vrai_idx}")
-                nouveau_paiement = st.selectbox("Mode de paiement", ["Espèces", "Orange Money", "MTN MoMo", "Virement", "Autre"], index=0, key=f"pay_{vrai_idx}")
-                st.write("**1. Modifier quantités / Supprimer un produit :**")
-                nouvelles_lignes = []
-                for li_idx, li in enumerate(lignes):
-                    c1, c2, c3 = st.columns([3, 1, 1])
-                    with c1:
-                        st.write(f"{li.get('Produit', '')} (Lot {li.get('Lot', '-')}) - {int(float(li.get('Prix', 0) or 0))} F")
-                    with c2:
-                        nq = st.number_input("Qte", min_value=0, value=int(li.get("Qte", 1)), key=f"q_{vrai_idx}_{li_idx}")
-                    with c3:
-                        sup = st.checkbox("Suppr.", key=f"s_{vrai_idx}_{li_idx}")
-                    if not sup and nq > 0:
-                        _copie = dict(li)
-                        _copie["Qte"] = nq
-                        _copie["sous_total"] = int(nq * float(_copie.get("Prix", 0) or 0))
-                        _copie["Total"] = _copie["sous_total"]
-                        nouvelles_lignes.append(_copie)
-                st.write("**2. ➕ Ajouter un produit :**")
-                noms_produits = []
-                for p in st.session_state.get("produits", []):
-                    _np = p.get("Produit") or p.get("nom") or p.get("Nom") or ""
-                    if _np and _np not in noms_produits:
-                        noms_produits.append(_np)
-                liste_choix = ["-- Choisir --"] + sorted(noms_produits)
-                choix_prod = st.selectbox("Produit à ajouter", liste_choix, key=f"ajout_prod_{vrai_idx}")
-                qte_ajout = 1
-                prod_info = None
-                if choix_prod != "-- Choisir --":
-                    prod_info = next((p for p in st.session_state.get("produits", []) if (p.get("Produit") or p.get("nom") or p.get("Nom")) == choix_prod), None)
-                    if prod_info:
-                        st.info(f"💰 Prix : {prod_info.get('Prix Unitaire', 0)} F CFA | 📦 Stock dispo : {prod_info.get('Stock', 0)}")
-                        qte_ajout = st.number_input("Quantité à ajouter", min_value=1, value=1, key=f"ajout_qte_{vrai_idx}")
-                st.markdown("**🔐 Qui modifie ? - Obligatoire**")
-                type_modif = st.selectbox("Qui modifie ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_modif_{vrai_idx}")
-                nom_modif = ""
-                code_modif = ""
-                if type_modif == "👑 PDG":
-                    code_modif = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_modif_{vrai_idx}")
-                    nom_modif = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_modif_{vrai_idx}", placeholder="Ex: Diane")
-                else:
-                    nom_modif = st.text_input("Nom de l'agent vendeur", key=f"nom_modif_{vrai_idx}")
-                    code_modif = st.text_input("Code agent vendeur", key=f"code_modif_{vrai_idx}")
-                if st.button("💾 Enregistrer les modifications", key=f"save_{vrai_idx}"):
-                    if type_modif == "👑 PDG":
-                        est_pin = hashlib.sha256(code_modif.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
-                        est_urg = (code_modif == st.session_state.get("CODE_URGENCE_PDG", "") and code_modif != "" and nom_modif.strip() != "")
-                        if not est_pin and not est_urg:
-                            st.error("❌ Code PDG incorrect.")
-                            st.stop()
-                        qui_modifie = f"🚨 {nom_modif.strip()} (URGENCE - PDG absent)" if est_urg else "PDG"
-                    else:
-                        if not nom_modif.strip() or not code_modif.strip():
-                            st.warning("⛔ Entrez Nom + Code.")
-                            st.stop()
-                        qui_modifie = f"{nom_modif.strip()} (Code: {code_modif.strip()})"
-                    if type_modif == "👤 Agent vendeur":
-                        from datetime import datetime as _dt
-                        _dv = str(vente.get("Date", ""))[:10]
-                        _today = _dt.now().strftime("%d/%m/%Y")
-                        _dv_n = _dv
-                        if "-" in _dv and len(_dv) == 10:
-                            try:
-                                _dv_n = _dt.strptime(_dv, "%Y-%m-%d").strftime("%d/%m/%Y")
-                            except Exception:
-                                pass
-                        if _dv_n != _today:
-                            st.warning(f"⛔ Agent : seulement les ventes d'aujourd'hui ({_today}). Cette vente est du {_dv_n}.")
-                            st.stop()
-                    if prod_info and choix_prod != "-- Choisir --":
-                        _trouve = False
-                        # --- Type pour LE produit qu'on ajoute maintenant dans la modification ---
-                        type_vente_ajout = st.segmented_control(
-                            "Type de Vente - pour ce produit ajouté",
-                            ["Détail - Prix Unitaire", "Gros - Prix Gros"],
-                            default="Détail - Prix Unitaire",
-                            key=f"type_ajout_{vente.get('id')}"
-                        )
-
-                        for nl in nouvelles_lignes:
-                            if nl.get("Produit") == choix_prod:
-                                # Règle 1 : on garde le Prix déjà dans la ligne, on ne le recalcule pas
-                                _nouvelle_qte = int(nl.get("Qte", 0)) + int(qte_ajout)
-                                _prix_existant = float(nl.get("Prix", 0) or 0)
-                                nl["Qte"] = _nouvelle_qte
-                                nl["sous_total"] = int(_nouvelle_qte * _prix_existant)
-                                nl["Total"] = nl["sous_total"]
-                                _trouve = True
-
-                        if not _trouve:
-                            # Règle 2 : nouveau produit -> on prend le Type choisi juste au-dessus
-                            if "Gros" in str(type_vente_ajout):
-                                _pa = float(prod_info.get("Prix Gros") or prod_info.get("Prix Unitaire") or 0)
-                            else:
-                                _pa = float(prod_info.get("Prix Unitaire", 0) or 0)
-                            _q = int(qte_ajout)
-                            nouvelles_lignes.append({"Produit": choix_prod, "Qte": _q, "Prix": _pa, "Lot": prod_info.get("Lot", "-"), "sous_total": int(_q * _pa), "Total": int(_q * _pa)})
-
-                    for li in lignes:
-                        for p in st.session_state.get("produits", []):
-                            if (p.get("Produit") or p.get("nom")) == li.get("Produit"):
-                                p["Stock"] = int(float(p.get("Stock", 0) or 0)) + int(li.get("Qte", 1))
-                    for nl in nouvelles_lignes:
-                        for p in st.session_state.get("produits", []):
-                            if (p.get("Produit") or p.get("nom")) == nl.get("Produit"):
-                                p["Stock"] = int(float(p.get("Stock", 0) or 0)) - int(nl.get("Qte", 1))
-                    nouveau_total = int(sum(int(l.get("Qte", 1)) * float(l.get("Prix", 0) or 0) for l in nouvelles_lignes) + float(vente.get("Livraison", 0) or 0))
-                    vente["Lignes"] = nouvelles_lignes
-                    vente["Client"] = nouveau_client
-                    vente["Telephone"] = nouveau_tel
-                    vente["Paiement"] = nouveau_paiement
-                    vente["Total"] = nouveau_total
+            # --- MODIFIER ---
+            with st.expander("✏️ Modifier cette vente"):
+                m_client = st.text_input("Client", value=str(vente.get("Client","")), key=f"m_cli_{vente.get('id','')}_{idx}")
+                m_tel = st.text_input("Téléphone", value=str(vente.get("Telephone","")), key=f"m_tel_{vente.get('id','')}_{idx}")
+                m_zone = st.text_input("Zone", value=str(vente.get("Zone","")), key=f"m_zone_{vente.get('id','')}_{idx}")
+                m_avance = st.number_input("Avance corrigée", min_value=0, value=int(vente.get("Avance",0) or 0), step=500, key=f"m_av_{vente.get('id','')}_{idx}")
+                m_total = st.number_input("Total corrigé", min_value=0, value=int(vente.get("Total",0) or 0), step=500, key=f"m_tot_{vente.get('id','')}_{idx}")
+                if st.button("💾 Enregistrer la modification", key=f"btn_mod_hist_{vente.get('id','')}_{idx}", type="primary"):
+                    m_restant = max(0, int(m_total) - int(m_avance))
+                    m_statut = "Payee" if m_restant == 0 else "Partiel"
                     try:
-                        supa_update("ventes", "id", vente.get("id"), {"nom_client": nouveau_client, "telephone_client": nouveau_tel, "paiement": nouveau_paiement, "total_fcfa": nouveau_total, "livraison_fcfa": int(float(vente.get("Livraison", 0) or 0))})
-                    except Exception as e:
-                        st.warning(f"Update ventes : {e}")
-                    try:
-                        supa_delete("ventes_items", "vente_id", vente.get("id"))
-                        for nl in nouvelles_lignes:
-                            supa_insert("ventes_items", {"vente_id": vente.get("id"), "produit_nom": nl.get("Produit", ""), "quantite": int(nl.get("Qte", 1)), "prix_unitaire_fcfa": float(nl.get("Prix", 0) or 0), "sous_total": int(nl.get("sous_total", 0) or 0), "lot": nl.get("Lot", "-")})
-                    except Exception as e:
-                        st.warning(f"Update ventes_items : {e}")
-                        st.cache_data.clear()
+                        supa_update("ventes", "id", vente.get("id"), {"nom_client": m_client, "telephone_client": m_tel, "zone": m_zone, "avance_fcfa": int(m_avance), "total_fcfa": int(m_total), "restant_fcfa": int(m_restant), "statut": m_statut})
+                        st.success(f"Vente {vente.get('Code','')} modifiée - Nouveau Restant : {m_restant:,} F - Statut : {m_statut}")
                         st.rerun()
-                    if "sauvegarder_produits" in globals():
-                        try:
-                            sauvegarder_produits()
-                        except Exception:
-                            pass
-                    nouveau_resume = ", ".join([f"{l.get('Produit')} x{l.get('Qte')}" for l in nouvelles_lignes])
-                    try:
-                        alerter_pdg(f"✏ MODIFIÉE par {qui_modifie} | Avant: {ancien_resume} = {ancien_total}F | Après: {nouveau_resume} = {nouveau_total}F | Client: {nouveau_client}", vente.get("Code", ""))
-                    except Exception:
-                        pass
-                    try:
-                        _journal = charger_journal()
-                    except Exception:
-                        _journal = []
-                    _journal.insert(0, {"date": datetime.now().strftime("%d/%m/%Y %H:%M"), "qui": qui_modifie, "vente": vente.get("Code", ""), "action": f"MODIFIÉE par {qui_modifie}", "details": f"Vente {vente.get('Code', '')} modifiée par {qui_modifie}", "lu": False})
-                    try:
-                        sauvegarder_journal(_journal)
-                    except Exception:
-                        pass
-                    st.session_state[f"edit_{vrai_idx}"] = False
-                    st.success(f"✅ Vente modifiée ! {ancien_total} F -> {nouveau_total} F. Stock mis à jour.")
-                    st.rerun()
-                if st.button("❌ Fermer sans enregistrer", key=f"close_edit_{vrai_idx}"):
-                    st.session_state[f"edit_{vrai_idx}"] = False
-                    st.rerun()
-
-            # ===== ANNULER =====
-            if st.session_state.get(f"annuler_{vrai_idx}"):
-                st.markdown("---")
-                st.subheader(f"🗑 Annuler la vente {vente.get('Code', '')}")
-                st.warning(f"Tu vas annuler : {vente.get('Client', '')} - {vente.get('Total', '')} F CFA")
-                st.write("Produits qui vont revenir en stock :")
-                for li in lignes:
-                    st.write(f"- {li.get('Produit', '')} x {li.get('Qte', '')}")
-                st.markdown("**🔐 Qui annule ?**")
-                type_annul = st.selectbox("Qui annule ?", ["👑 PDG", "👤 Agent vendeur"], key=f"type_annul_{vrai_idx}")
-                nom_annul = ""
-                code_annul = ""
-                if type_annul == "👑 PDG":
-                    code_annul = st.text_input("Code PDG / Code Urgence", type="password", key=f"code_pdg_annul_{vrai_idx}")
-                    nom_annul = st.text_input("Si PDG absent - Ton nom d'agent :", key=f"nom_urg_annul_{vrai_idx}", placeholder="Ex: Diane")
-                else:
-                    nom_annul = st.text_input("Nom de l'agent vendeur", key=f"nom_annul_{vrai_idx}")
-                    code_annul = st.text_input("Code agent vendeur", key=f"code_annul_{vrai_idx}")
-                confirm = st.checkbox("✅ Oui, je confirme l'annulation", key=f"confirm_ann_{vrai_idx}")
-                motif = st.text_input("Motif d'annulation obligatoire", key=f"motif_ann_{vrai_idx}")
-                if st.button("🗑 Confirmer l'annulation", key=f"conf_ann_{vrai_idx}"):
-                    if type_annul == "👑 PDG":
-                        est_pin = hashlib.sha256(code_annul.encode()).hexdigest() == hashlib.sha256(st.session_state.pin.encode()).hexdigest()
-                        est_urg = (code_annul == st.session_state.get("CODE_URGENCE_PDG", "") and code_annul != "" and nom_annul.strip() != "")
-                        if not est_pin and not est_urg:
-                            st.error("❌ Code PDG incorrect.")
-                            st.stop()
-                        qui_modifie = f"🚨 {nom_annul.strip()} (URGENCE - PDG absent)" if est_urg else "PDG"
-                    else:
-                        if not nom_annul.strip() or not code_annul.strip():
-                            st.warning("🕵 Entrez Nom + Code")
-                            st.stop()
-                        qui_modifie = f"{nom_annul.strip()} (Code: {code_annul.strip()})"
-                    if type_annul == "👤 Agent vendeur":
-                        from datetime import datetime as _dt
-                        _dv = str(vente.get("Date", ""))[:10]
-                        _today = _dt.now().strftime("%d/%m/%Y")
-                        _dv_n = _dv
-                        if "-" in _dv and len(_dv) == 10:
-                            try:
-                                _dv_n = _dt.strptime(_dv, "%Y-%m-%d").strftime("%d/%m/%Y")
-                            except Exception:
-                                pass
-                        if _dv_n != _today:
-                            st.warning(f"⛔ Agent : seulement les ventes d'aujourd'hui ({_today}).")
-                            st.stop()
+                    except Exception as e:
+                        st.error(f"Erreur modification : {e}")
+            # --- ANNULER - bloc Partie 2, intégré à sa place dans la fonction ---
+            with st.expander("🗑 Annuler cette vente"):
+                qui_modifie = st.text_input("Qui annule ? *", key=f"qui_ann_{vente.get('id','')}_{idx}", placeholder="Ex: Diane")
+                code_ann = st.text_input("Code agent *", key=f"code_ann_{vente.get('id','')}_{idx}", placeholder="Ex: APG-001")
+                motif = st.text_input("Motif *", key=f"motif_ann_{vente.get('id','')}_{idx}", placeholder="Ex: Client a annulé / Erreur saisie")
+                confirm = st.checkbox("Je confirme l'annulation", key=f"confirm_ann_{vente.get('id','')}_{idx}")
+                lignes = [{"Produit": it.get("produit_nom",""), "Qte": int(float(it.get("quantite",1) or 1))} for it in vente.get("Lignes", [])]
+                vrai_idx = idx
+                if st.button("❌ Confirmer Annulation", key=f"btn_ann_hist_{vente.get('id','')}_{idx}", type="primary"):
                     if not confirm:
                         st.error("Coche la case de confirmation d'abord.")
                     elif not motif.strip():
@@ -745,7 +443,7 @@ def page_historique_ventes():
                     else:
                         ancien_total = int(vente.get("Total", 0) or 0)
                         for li in lignes:
-                            for p in st.session_state.get("produits", []):
+                            for p in st.session_state.get("stock", []):
                                 if (p.get("Produit") or p.get("nom")) == li.get("Produit"):
                                     p["Stock"] = int(float(p.get("Stock", 0) or 0)) + int(li.get("Qte", 1))
                         vente["Statut"] = "ANNULEE"
@@ -754,11 +452,9 @@ def page_historique_ventes():
                         vente["Annulee_par"] = qui_modifie
                         vente["Total_avant_annulation"] = ancien_total
                         try:
-                            # 1. L'essentiel : passe la vente en ANNULEE - cette colonne existe
                             supa_update("ventes", "id", vente.get("id"), {"statut": "ANNULEE"})
                         except Exception as e:
                             st.warning(f"Update annulation : {e}")
-                        # 2. Les détails : on essaie, mais si les colonnes n'existent pas dans Supabase, on ne bloque pas
                         try:
                             supa_update("ventes", "id", vente.get("id"), {"motif_annulation": motif.strip()})
                         except Exception:
@@ -771,7 +467,6 @@ def page_historique_ventes():
                             supa_update("ventes", "id", vente.get("id"), {"total_avant_annulation": ancien_total})
                         except Exception:
                             pass
-
                         if "sauvegarder_produits" in globals():
                             try:
                                 sauvegarder_produits()
@@ -790,23 +485,21 @@ def page_historique_ventes():
                             sauvegarder_journal(_journal)
                         except Exception:
                             pass
-                        st.session_state[f"annuler_{vrai_idx}"] = False
                         st.success(f"✅ Vente {vente.get('Code', '')} annulée ! Stock rendu. Total avant : {ancien_total} F.")
                         st.rerun()
-
 def sauvegarder_produits():
     # Sauvegarde le stock dans la vraie table Supabase "produits"
-    for p in st.session_state.get("produits", []):
+    for p in st.session_state.get("stock", []):
         try:
             pid = p.get("id")
             if pid is None:
                 continue
-            # La colonne stock dans Supabase s'appelle "stock"
-            supa_update("produits", "id", pid, {"stock": int(p.get("Stock", 0))})
+            # CORRECTION BUG : la colonne stock dans Supabase s'appelle "stock_actuel"
+            supa_update("produits", "id", pid, {"stock_actuel": int(p.get("Stock", 0))})
         except Exception:
-            pass    
+            pass
 
-
+# ================= PARTIE 2-bis - Témoignages / Clients / Zones / PIN / ENTRER =================
 def charger_temoignages_supabase():
     try:
         rows = supa_get("temoignages")
@@ -878,20 +571,8 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", 
-    initial_sidebar_state="expanded",
-    menu_items={}
-)
-st.markdown("""
-<style>
-#MainMenu {visibility: hidden;}
-footer {visibility: hidden;}
-header {visibility: hidden;}
-.stDeployButton {display: none;}
-[data-testid="stToolbar"] {display: none;}
-</style>
-""", unsafe_allow_html=True)
-
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
+st.markdown(""" <style> #MainMenu {visibility: hidden;} footer {visibility: hidden;} header {visibility: hidden;} .stDeployButton {display: none;} [data-testid="stToolbar"] {display: none;} </style> """, unsafe_allow_html=True)
 
 def get_logo_b64():
     if os.path.exists(LOGO_PATH):
@@ -914,7 +595,6 @@ if not st.session_state.entrer:
             st.session_state.entrer = True
             st.rerun()
     st.stop()
-
 def get_client():
     if not HAS_GSPREAD:
         raise Exception("gspread non installe")
@@ -963,43 +643,7 @@ def check_password():
 if not check_password():
     st.stop()
 
-st.markdown(f"""
-<style>
-    .stApp {{ background:{FOND}; }}
-    .block-container {{ padding-top: 0.5rem !important; }}
-    header[data-testid="stHeader"] {{ background: transparent !important; height: 0px !important; }}
-    [data-testid="collapsedControl"] {{ display: block !important; visibility: visible !important; color: {VERT_FONCE} !important; z-index: 99999 !important; }}
-    [data-testid="stSidebar"] {{ background: linear-gradient(180deg, {VERT_FONCE} 0%, #0A3D1F 100%) !important; border-right: 3px solid {OR} !important; }}
-    div[data-testid="stRadio"] {{ gap:12px; }}
-    div[data-testid="stRadio"] > div {{ gap:12px; }}
-    div[data-testid="stRadio"] label {{ background: transparent !important; border: 1.5px solid rgba(255,255,255,0.7) !important; border-radius: 22px !important; padding: 12px 18px !important; color: white !important; font-weight: 600 !important; }}
-    div[data-testid="stRadio"] label[data-checked="true"] {{ background: linear-gradient(90deg, #1DB954, #0E8A3E) !important; border-left: 5px solid {OR} !important; font-weight: 800 !important; }}
-    .apgiv-header-final {{ width: 100vw; margin-left: -5rem; margin-right: -5rem; height: 92px; background: #FFFFFF; display: flex; position: relative; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.07); border-bottom: 1px solid #E8EAEF; margin-bottom: 24px; }}
-    .apgiv-logo-box {{ width: 88px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 5; }}
-    .apgiv-logo-box img {{ width: 72px; height: auto; border-radius: 0; object-fit: contain; background: white; padding: 4px; }}
-    .apgiv-header-content {{ flex: 1; background: white; display: flex; flex-direction: column; justify-content: center; padding-left: 22px; z-index: 3; }}
-    .apgiv-title-line {{ display: flex; align-items: baseline; gap: 8px; line-height: 1; }}
-    .apgiv-title-os {{ font-weight: 900; font-size: 26px; color: #0E4D2E; }}
-    .apgiv-title-gestion {{ font-weight: 800; font-size: 26px; color: #C8A040; }}
-    .apgiv-slogan {{ font-size: 12.5px; color: #000000; font-style: italic; font-weight: 500; margin-top: 6px; border-top: 1px solid #EDEEF2; padding-top: 5px; display: inline-block; width: fit-content; padding-right: 20px; }}
-    .apgiv-waves {{ position: absolute; right: 0; top: 0; width: 58%; height: 100%; z-index: 2; pointer-events: none; }}
-    .wave {{ position: absolute; right: -10%; width: 110%; height: 55px; border-radius: 100% 0 0 0; }}
-    .wave-1 {{ bottom: -18px; background: #0E4D2E; transform: rotate(-6deg) skewX(-12deg); opacity: 0.95; }}
-    .wave-2 {{ bottom: -2px; background: linear-gradient(90deg, #C8A040 0%, #E8C86A 50%, #C8A040 100%); height: 22px; transform: rotate(-7deg) skewX(-12deg); box-shadow: 0 2px 10px rgba(200,160,64,0.4); z-index: 3; }}
-    .wave-3 {{ top: -8px; right: -15%; width: 115%; height: 68px; background: linear-gradient(105deg, #062914 0%, #0E4D2E 40%, #1A6B3C 65%, #C8A040 90%, #E8C86A 100%); transform: rotate(-8deg) skewX(-10deg); opacity: 0.98; clip-path: ellipse(90% 80% at 80% 20%); }}
-    .kpi-card {{ background:white; border-radius:18px; padding:18px 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); display:flex; align-items:flex-start; gap:16px; position:relative; overflow:hidden; height:115px; border:1px solid #EAECF0; }}
-    .kpi-card::before {{ content:''; position:absolute; top:0; left:0; width:6px; height:100%; }}
-    .kpi-ventes::before {{ background: #0E4D2E; }}
-    .kpi-alerte::before {{ background: linear-gradient(180deg, #F97316, #EF4444); }}
-    .kpi-top::before {{ background: #0E4D2E; }}
-    .kpi-icon {{ width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; color:white; }}
-    .kpi-icon-ventes {{ background: #0E4D2E; }}
-    .kpi-icon-alerte {{ background: #F97316; }}
-    .kpi-icon-top {{ background: #0E4D2E; }}
-    .section-header {{ background: linear-gradient(90deg, #062914 0%, #0E4D2E 55%, #C8A040 100%); border-radius:14px; padding:14px 20px; display:flex; align-items:center; gap:14px; box-shadow: 0 6px 18px rgba(10,46,28,0.25); border:1.5px solid #C8A040; margin:18px 0 14px 0; }}
-    .section-header-gold-bar {{ width:5px; height:22px; background:#C8A040; border-radius:10px; }}
-</style>
-""", unsafe_allow_html=True)
+st.markdown(f""" <style> .stApp {{ background:{FOND}; }} .block-container {{ padding-top: 0.5rem !important; }} header[data-testid="stHeader"]{{ background: transparent !important; height: 0px !important; }} [data-testid="collapsedControl"]{{ display: block !important; visibility: visible !important; color: {VERT_FONCE} !important; z-index: 99999 !important; }} [data-testid="stSidebar"] {{ background: linear-gradient(180deg, {VERT_FONCE} 0%, #0A3D1F 100%) !important; border-right: 3px solid {OR} !important; }} div[data-testid="stRadio"] {{ gap:12px; }} div[data-testid="stRadio"] > div {{ gap:12px; }} div[data-testid="stRadio"] label {{ background: transparent !important; border: 1.5px solid rgba(255,255,255,0.7) !important; border-radius: 22px !important; padding: 12px 18px !important; color: white !important; font-weight: 600 !important; }} div[data-testid="stRadio"] label[data-checked="true"] {{ background: linear-gradient(90deg, #1DB954, #0E8A3E) !important; border-left: 5px solid {OR} !important; font-weight: 800 !important; }} .apgiv-header-final {{ width: 100vw; margin-left: -5rem; margin-right: -5rem; height: 92px; background: #FFFFFF; display: flex; position: relative; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.07); border-bottom: 1px solid #E8EAEF; margin-bottom: 24px; }} .apgiv-logo-box {{ width: 88px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0; z-index: 5; }} .apgiv-logo-box img {{ width: 72px; height: auto; border-radius: 0; object-fit: contain; background: white; padding: 4px; }} .apgiv-header-content {{ flex: 1; background: white; display: flex; flex-direction: column; justify-content: center; padding-left: 22px; z-index: 3; }} .apgiv-title-line {{ display: flex; align-items: baseline; gap: 8px; line-height: 1; }} .apgiv-title-os {{ font-weight: 900; font-size: 26px; color: #0E4D2E; }} .apgiv-title-gestion {{ font-weight: 800; font-size: 26px; color: #C8A040; }} .apgiv-slogan {{ font-size: 12.5px; color: #000000; font-style: italic; font-weight: 500; margin-top: 6px; border-top: 1px solid #EDEEF2; padding-top: 5px; display: inline-block; width: fit-content; padding-right: 20px; }} .apgiv-waves {{ position: absolute; right: 0; top: 0; width: 58%; height: 100%; z-index: 2; pointer-events: none; }} .wave {{ position: absolute; right: -10%; width: 110%; height: 55px; border-radius: 100% 0 0 0; }} .wave-1 {{ bottom: -18px; background: #0E4D2E; transform: rotate(-6deg) skewX(-12deg); opacity: 0.95; }} .wave-2 {{ bottom: -2px; background: linear-gradient(90deg, #C8A040 0%, #E8C86A 50%, #C8A040 100%); height: 22px; transform: rotate(-7deg) skewX(-12deg); box-shadow: 0 2px 10px rgba(200,160,64,0.4); z-index: 3; }} .wave-3 {{ top: -8px; right: -15%; width: 115%; height: 68px; background: linear-gradient(105deg, #062914 0%, #0E4D2E 40%, #1A6B3C 65%, #C8A040 90%, #E8C86A 100%); transform: rotate(-8deg) skewX(-10deg); opacity: 0.98; clip-path: ellipse(90% 80% at 80% 20%); }} .kpi-card {{ background:white; border-radius:18px; padding:18px 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); display:flex; align-items:flex-start; gap:16px; position:relative; overflow:hidden; height:115px; border:1px solid #EAECF0; }} .kpi-card::before {{ content:''; position:absolute; top:0; left:0; width:6px; height:100%; }} .kpi-ventes::before {{ background: #0E4D2E; }} .kpi-alerte::before {{ background: linear-gradient(180deg, #F97316, #EF4444); }} .kpi-top::before {{ background: #0E4D2E; }} .kpi-icon {{ width:48px; height:48px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0; color:white; }} .kpi-icon-ventes {{ background: #0E4D2E; }} .kpi-icon-alerte {{ background: #F97316; }} .kpi-icon-top {{ background: #0E4D2E; }} .section-header {{ background: linear-gradient(90deg, #062914 0%, #0E4D2E 55%, #C8A040 100%); border-radius:14px; padding:14px 20px; display:flex; align-items:center; gap:14px; box-shadow: 0 6px 18px rgba(10,46,28,0.25); border:1.5px solid #C8A040; margin:18px 0 14px 0; }} .section-header-gold-bar {{ width:5px; height:22px; background:#C8A040; border-radius:10px; }} </style> """, unsafe_allow_html=True)
 
 if 'stock' not in st.session_state:
     st.session_state.stock = charger_produits_supabase()
@@ -1023,11 +667,12 @@ if 'derniere_vente' not in st.session_state:
     st.session_state.derniere_vente = None
 if 'tel_PDG' not in st.session_state:
     st.session_state.tel_PDG = ""
+
 def generer_facture_pdf(vente):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
         return None
-# FIX NUMERO : Le PDF utilisait 'Code' (APG-001) au lieu de 'numero_facture' (APGIV-...-0001)
+ # FIX NUMERO : Le PDF utilisait 'Code' (APG-001) au lieu de 'numero_facture' (APGIV-...-0001)
     # On force Code = numero_facture pour tous les appels : Tableau + Historique
     try:
         _num = vente.get("numero_facture") or vente.get("N Facture") or vente.get("N° Facture") or vente.get("Code") or ""
@@ -1041,17 +686,14 @@ def generer_facture_pdf(vente):
             vente["Date"] = str(vente.get("date_vente") or vente.get("Date") or "")
     except Exception:
         pass
-
     VERT = (6, 41, 20) # #062914
     OR = (200, 160, 64) # #C8A040
     OR_CLAIR = (245, 235, 210)
     GRIS_CLAIR = (245, 245, 242)
     GRIS_TEXTE = (80, 80, 80)
-
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
-
     # ===== CONTOUR DOUBLE ESTHÉTIQUE =====
     # Contour extérieur OR
     pdf.set_draw_color(*OR)
@@ -1061,18 +703,14 @@ def generer_facture_pdf(vente):
     pdf.set_draw_color(*VERT)
     pdf.set_line_width(0.4)
     pdf.rect(6.5, 6.5, 197, 284)
-
     # On se place à l'intérieur du cadre
     pdf.set_xy(12, 11)
-
     # ===== BANDEAU HAUT VERT FONCÉ =====
     pdf.set_fill_color(*VERT)
     pdf.rect(12, 11, 186, 28, 'F')
-
     # Logo dans le bandeau
     if os.path.exists(LOGO_PATH):
         pdf.image(LOGO_PATH, x=15, y=13, w=32)
-
     # Titre dans le bandeau
     pdf.set_xy(52, 14)
     pdf.set_font("Arial", 'B', 20)
@@ -1086,13 +724,11 @@ def generer_facture_pdf(vente):
     pdf.set_font("Arial", '', 7.5)
     pdf.set_text_color(255, 255, 255)
     pdf.cell(120, 5, "Produits 100% Naturels | Lome - Togo", new_x="LMARGIN", new_y="NEXT", align='L')
-
     # Ligne OR sous bandeau
     pdf.set_draw_color(*OR)
     pdf.set_line_width(1.2)
     pdf.line(12, 39, 198, 39)
     pdf.ln(4)
-
     # ===== TITRE FACTURE =====
     pdf.set_x(12)
     pdf.set_font("Arial", 'B', 17)
@@ -1106,7 +742,6 @@ def generer_facture_pdf(vente):
     pdf.set_line_width(0.4)
     pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
     pdf.ln(4)
-
     # ===== BLOC CLIENT / VENDEUR =====
     y_start = pdf.get_y()
     pdf.set_fill_color(*GRIS_CLAIR)
@@ -1127,7 +762,6 @@ def generer_facture_pdf(vente):
     pdf.set_x(115)
     pdf.cell(80, 6, f"Zone : {vente.get('Zone','-')}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_y(y_start + 25)
-
     # ===== TABLEAU PRODUITS =====
     pdf.set_font("Arial", 'B', 10)
     pdf.set_fill_color(*VERT)
@@ -1140,28 +774,27 @@ def generer_facture_pdf(vente):
     pdf.cell(38, 10, "Prix U.", 1, 0, 'C', True)
     pdf.cell(46, 10, "Total", 1, 0, 'C', True)
     pdf.ln()
-
     pdf.set_font("Arial", '', 10)
     pdf.set_text_color(0, 0, 0)
-    lignes = vente.get("Ligues", [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte", 1), "Prix": vente.get("Prix Vente", vente.get("Prix", vente.get("Prix Unitaire", 0)))}])
+    # CORRECTION BUG : "Ligues" -> "Lignes"
+    lignes = vente.get("Lignes", [{"Produit": vente.get("Produit",""), "Qte": vente.get("Qte", 1), "Prix": vente.get("Prix Vente", vente.get("Prix", vente.get("Prix Unitaire", 0)))}])
     for i, li in enumerate(lignes):
         if i % 2 == 0:
             pdf.set_fill_color(255, 255, 255)
         else:
             pdf.set_fill_color(*OR_CLAIR)
-        prix = li.get("Prix Vente", li.get("Prix", li.get("Prix Unitaire", 0)))
-        total_ligne = prix * li.get('Qte', 1)
+        prix = li.get("Prix Vente", li.get("Prix", li.get("Prix Unitaire", li.get("prix_unitaire_fcfa", 0))))
+        qte_li = li.get('Qte', li.get('quantite', 1))
+        total_ligne = prix * qte_li
         pdf.set_x(12)
-        pdf.cell(62, 10, f" {str(li.get('Produit',''))[:28]}", 1, 0, 'L', True)
-        pdf.cell(22, 10, str(li.get('Lot','-')), 1, 0, 'C', True)
-        pdf.cell(18, 10, str(li.get('Qte','')), 1, 0, 'C', True)
+        pdf.cell(62, 10, f" {str(li.get('Produit', li.get('produit_nom','')))[:28]}", 1, 0, 'L', True)
+        pdf.cell(22, 10, str(li.get('Lot', li.get('lot','-'))), 1, 0, 'C', True)
+        pdf.cell(18, 10, str(qte_li), 1, 0, 'C', True)
         pdf.cell(38, 10, f"{prix} F", 1, 0, 'C', True)
         pdf.cell(46, 10, f"{total_ligne} F CFA", 1, 0, 'C', True)
         pdf.ln()
-
     pdf.ln(4)
-
-    # ===== TOTAUX =====
+    # ===== TOTAUX - Partie 4-bis, partie manquante uniquement =====
     pdf.set_x(112)
     pdf.set_font("Arial", '', 10)
     pdf.set_text_color(*GRIS_TEXTE)
@@ -1169,7 +802,6 @@ def generer_facture_pdf(vente):
     pdf.set_font("Arial", 'B', 10)
     pdf.set_text_color(0, 0, 0)
     pdf.cell(38, 8, f"{vente.get('Livraison',0)} F CFA", new_x="LMARGIN", new_y="NEXT", align='R')
-
     # Bloc TOTAL encadré OR
     y_tot = pdf.get_y() + 1
     pdf.set_fill_color(*VERT)
@@ -1179,7 +811,6 @@ def generer_facture_pdf(vente):
     pdf.set_text_color(255, 255, 255)
     pdf.cell(86, 10, f"TOTAL : {vente.get('Total','')} F CFA - {vente.get('Paiement','')}", align='C')
     pdf.set_y(y_tot + 18)
-
     # ===== PIED DE PAGE =====
     pdf.ln(8)
     pdf.set_draw_color(*OR)
@@ -1191,12 +822,10 @@ def generer_facture_pdf(vente):
     pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.set_font("Arial", '', 7.5)
     pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Merci de verifier votre commande a la livraison", new_x="LMARGIN", new_y="NEXT", align='C')
-
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
     return tmp.name
-
 def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", periode_texte=""):
     if not HAS_FPDF:
         st.error("Installe fpdf2 : pip install fpdf2")
@@ -1206,11 +835,9 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     OR_CLAIR = (245, 235, 210)
     GRIS_CLAIR = (245, 245, 242)
     GRIS_TEXTE = (80, 80, 80)
-
     pdf = FPDF()
     pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
-
     # Contour double - comme facture vente
     pdf.set_draw_color(*OR)
     pdf.set_line_width(0.9)
@@ -1219,7 +846,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.set_line_width(0.4)
     pdf.rect(6.5, 6.5, 197, 284)
     pdf.set_xy(12, 11)
-
     # Bandeau VERT - comme facture vente
     pdf.set_fill_color(*VERT)
     pdf.rect(12, 11, 186, 22, 'F')
@@ -1235,7 +861,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.set_x(52)
     pdf.set_font("Arial", '', 9)
     pdf.cell(120, 6, "WhatsApp: (+228) 90 02 02 32", new_x="LMARGIN", new_y="NEXT", align='L')
-
     # Titre - Dépenses
     pdf.set_y(44)
     pdf.set_x(12)
@@ -1249,7 +874,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.set_line_width(0.4)
     pdf.line(12, pdf.get_y()+1, 198, pdf.get_y()+1)
     pdf.ln(6)
-
     # Tableau - Date / Motif / Categorie / Montant
     pdf.set_font("Arial", 'B', 10)
     pdf.set_fill_color(*VERT)
@@ -1281,7 +905,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
         pdf.cell(40, 9, f"{int(_mont)} F CFA", 1, 0, 'C', True)
         pdf.ln()
     pdf.ln(4)
-
     # Bloc TOTAL VERT
     y_tot = pdf.get_y() + 1
     pdf.set_fill_color(*VERT)
@@ -1295,7 +918,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.set_text_color(0, 0, 0)
     pdf.cell(86, 7, f"Nombre d'operations : {len(liste_depenses)}", new_x="LMARGIN", new_y="NEXT", align='L')
     pdf.set_y(y_tot + 22)
-
     # Pied de page - comme facture vente
     pdf.ln(8)
     pdf.set_draw_color(*OR)
@@ -1307,7 +929,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.set_font("Arial", '', 7.5)
     pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Comptabilite Centrale - Operations", new_x="LMARGIN", new_y="NEXT", align='C')
-
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
@@ -1318,7 +939,6 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     except Exception:
         pass
     return _data
-
 def nettoyer_numero_tel(tel):
     tel = ''.join(filter(str.isdigit, str(tel)))
     if tel.startswith('0'):
@@ -1346,11 +966,9 @@ def load_caisse():
         items = supa_get("ventes_items") or []
     except Exception:
         return {}
-
     by_vente = {}
     for it in items:
         by_vente.setdefault(it.get("vente_id"), []).append(it)
-
     out = {}
     for v in ventes:
         date_full = str(v.get("date_vente",""))[:10] or "Sans date"
@@ -1363,11 +981,11 @@ def load_caisse():
         total = float(v.get("total_fcfa", 0) or 0)
         if total == 0 and sous_total > 0:
             total = sous_total + livraison
-
         # Pour la Compta : par méthode de paiement
         methode = v.get("paiement") or v.get("mode_paiement") or "Espèces"
+        # CORRECTION BUG : 1 seul arg, pas 4
         try:
-            m = _map_methode_caisse(methode, "", "", "")
+            m = _map_methode_caisse(methode)
         except Exception:
             m = methode
         dd.setdefault("ventes_auto", {})
@@ -1392,7 +1010,7 @@ def load_caisse():
             "Lot": ", ".join([str(x.get("lot","-")) for x in its]) if its else "-",
             "Client": v.get("nom_client","") or "",
         })
-          # --- MERGE : on relit l'ouverture / transferts / clôture sauvées dans parametres ---
+    # --- MERGE : on relit l'ouverture / transferts / clôture sauvées dans parametres ---
     try:
         rows = supa_get("parametres") or []
         _saved_txt = ""
@@ -1411,8 +1029,7 @@ def load_caisse():
                 else:
                     # Sinon on garde les ventes_auto / logs venant de Supabase ventes,
                     # mais on restaure ouverture / transferts / clôture / logs caisse
-                    for _k in ["ouverture", "ouverture_par", "ouverture_code", "heure_ouverture",
-                               "heure_cloture", "cloture", "transferts", "depenses", "ventes_manuelles"]:
+                    for _k in ["ouverture", "ouverture_par", "ouverture_code", "heure_ouverture", "heure_cloture", "cloture", "transferts", "depenses", "ventes_manuelles"]:
                         if _k in _d:
                             out[_date][_k] = _d[_k]
                     # Les logs caisse (OUVERTURE / CLOTURE / TRANSFERT) on les garde, pas ceux des ventes
@@ -1424,10 +1041,7 @@ def load_caisse():
                                 out[_date]["logs"].append(_lg)
     except Exception:
         pass
-
     return out
-    return out
-
 
 def save_caisse(data):
     # 1. Supabase - 1 seul appel, pas de supa_get avant
@@ -1486,7 +1100,6 @@ def sync_ventes_auto_caisse():
     all_data[today_str] = today_data
     save_caisse(all_data)
     return today_data
-
 
 def _dates_de_periode(type_periode, ref_date):
     out = []
@@ -1572,24 +1185,24 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
     pdf.cell(0,10, f"{titre} - COMPTABILITE CENTRALE", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.set_font("Arial", '', 11)
     pdf.set_text_color(0,0,0)
-    pdf.cell(0,7, f"Periode : {stats['libelle']}  |  Edite le : {datetime.now().strftime('%d/%m/%Y %H:%M')}  |  Par : {auteur or 'APGIV'}", new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.cell(0,7, f"Jours avec activite : {stats['nb_jours']}  |  Jours clotures : {stats['nb_clotures']}  |  Depenses : {stats['nb_depenses']}  |  Transferts : {stats['transferts_nb']}", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.cell(0,7, f"Periode : {stats['libelle']} | Edite le : {datetime.now().strftime('%d/%m/%Y %H:%M')} | Par : {auteur or 'APGIV'}", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.cell(0,7, f"Jours avec activite : {stats['nb_jours']} | Jours clotures : {stats['nb_clotures']} | Depenses : {stats['nb_depenses']} | Transferts : {stats['transferts_nb']}", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.ln(4)
     pdf.set_fill_color(6,41,20)
     pdf.set_text_color(255,255,255)
     pdf.set_font("Arial", 'B', 11)
-    pdf.cell(0,10, "  CHIFFRES CLES", new_x="LMARGIN", new_y="NEXT", fill=True)
+    pdf.cell(0,10, " CHIFFRES CLES", new_x="LMARGIN", new_y="NEXT", fill=True)
     pdf.set_text_color(0,0,0)
     pdf.set_font("Arial", '', 11)
-    lignes_cles = [("Ouverture totale", stats['total_ouverture']), ("Ventes totales (Auto Tableau de Bord APGIV + Manuelles)", stats['total_ventes']), ("  - Ventes Auto Tableau de Bord APGIV", sum(stats['ventes_auto'].values())), ("  - Ventes Manuelles Caisse", sum(stats['ventes_man'].values())), ("Depenses totales", stats['total_depenses']), ("Solde theorique (Ouverture + Ventes - Depenses)", stats['solde_theorique']), ("Benefice estime 42% sur ventes", stats['benefice_estime'])]
+    lignes_cles = [("Ouverture totale", stats['total_ouverture']), ("Ventes totales (Auto Tableau de Bord APGIV + Manuelles)", stats['total_ventes']), (" - Ventes Auto Tableau de Bord APGIV", sum(stats['ventes_auto'].values())), (" - Ventes Manuelles Caisse", sum(stats['ventes_man'].values())), ("Depenses totales", stats['total_depenses']), ("Solde theorique (Ouverture + Ventes - Depenses)", stats['solde_theorique']), ("Benefice estime 42% sur ventes", stats['benefice_estime'])]
     for lib, val in lignes_cles:
-        pdf.cell(130,8, f"  {lib}", 1)
+        pdf.cell(130,8, f" {lib}", 1)
         pdf.cell(60,8, f"{val:,} F CFA", 1, 1, 'R')
     pdf.ln(4)
     pdf.set_fill_color(6,41,20)
     pdf.set_text_color(255,255,255)
     pdf.set_font("Arial", 'B', 11)
-    pdf.cell(0,10, "  DETAIL PAR METHODE DE PAIEMENT", new_x="LMARGIN", new_y="NEXT", fill=True)
+    pdf.cell(0,10, " DETAIL PAR METHODE DE PAIEMENT", new_x="LMARGIN", new_y="NEXT", fill=True)
     pdf.set_text_color(255,255,255)
     pdf.cell(38,9, "Methode", 1, 0, 'C', True)
     pdf.cell(38,9, "Ouverture", 1, 0, 'C', True)
@@ -1611,7 +1224,7 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
         pdf.set_fill_color(6,41,20)
         pdf.set_text_color(255,255,255)
         pdf.set_font("Arial", 'B', 11)
-        pdf.cell(0,10, "  DETAIL PAR JOUR", new_x="LMARGIN", new_y="NEXT", fill=True)
+        pdf.cell(0,10, " DETAIL PAR JOUR", new_x="LMARGIN", new_y="NEXT", fill=True)
         pdf.set_text_color(255,255,255)
         pdf.cell(32,9, "Date", 1, 0, 'C', True)
         pdf.cell(32,9, "Ouverture", 1, 0, 'C', True)
@@ -1632,17 +1245,17 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
     pdf.set_fill_color(6,41,20)
     pdf.set_text_color(255,255,255)
     pdf.set_font("Arial", 'B', 11)
-    pdf.cell(0,10, "  ECARTS DE CLOTURE (Reel - Theorique)", new_x="LMARGIN", new_y="NEXT", fill=True)
+    pdf.cell(0,10, " ECARTS DE CLOTURE (Reel - Theorique)", new_x="LMARGIN", new_y="NEXT", fill=True)
     pdf.set_text_color(0,0,0)
     pdf.set_font("Arial", '', 11)
     for m in METHODS_CAISSE:
-        pdf.cell(0,7, f"  {m} : {stats['ecarts'][m]:,} F", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0,7, f" {m} : {stats['ecarts'][m]:,} F", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
     if stats['ops']:
         pdf.set_fill_color(6,41,20)
         pdf.set_text_color(255,255,255)
         pdf.set_font("Arial", 'B', 11)
-        pdf.cell(0,10, "  JOURNAL DES OPERATIONS (100 premieres)", new_x="LMARGIN", new_y="NEXT", fill=True)
+        pdf.cell(0,10, " JOURNAL DES OPERATIONS (100 premieres)", new_x="LMARGIN", new_y="NEXT", fill=True)
         pdf.set_text_color(255,255,255)
         pdf.cell(28,9, "Date", 1, 0, 'C', True)
         pdf.cell(18,9, "Heure", 1, 0, 'C', True)
@@ -1667,7 +1280,6 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
     tmp.close()
     pdf.output(tmp.name)
     return tmp.name
-
 INVENTAIRE_FILE = "inventaire_historique.json"
 
 def save_historique_inventaire(entree):
@@ -1725,16 +1337,7 @@ with st.sidebar:
         st.rerun()
     st.caption(f"Connecte : {st.session_state.get('user','')} | Role : {st.session_state.get('role','')}")
 
-st.markdown(f"""
-<div class="apgiv-header-final">
-    <div class="apgiv-logo-box"><img src="data:image/jpeg;base64,{logo_b64}" /></div>
-    <div class="apgiv-header-content">
-        <div class="apgiv-title-line"><span class="apgiv-title-os">APGIV OS</span><span class="apgiv-title-gestion">Gestion</span></div>
-        <div class="apgiv-slogan">L'Excellence au Naturel - {datetime.now().strftime('%d/%m/%Y %H:%M')}</div>
-    </div>
-    <div class="apgiv-waves"><div class="wave wave-3"></div><div class="wave wave-1"></div><div class="wave wave-2"></div></div>
-</div>
-""", unsafe_allow_html=True)
+st.markdown(f""" <div class="apgiv-header-final"> <div class="apgiv-logo-box"><img src="data:image/jpeg;base64,{logo_b64}" /></div> <div class="apgiv-header-content"> <div class="apgiv-title-line"><span class="apgiv-title-os">APGIV OS</span><span class="apgiv-title-gestion">Gestion</span></div> <div class="apgiv-slogan">L'Excellence au Naturel -{datetime.now().strftime('%d/%m/%Y %H:%M')}</div> </div> <div class="apgiv-waves"><div class="wave wave-3"></div><div class="wave wave-1"></div><div class="wave wave-2"></div></div> </div> """, unsafe_allow_html=True)
 
 df_stock = pd.DataFrame(st.session_state.stock)
 
@@ -1747,7 +1350,6 @@ if menu == "Tableau de Bord APGIV":
         _by_vente = {}
         for _it in _items_supa:
             _by_vente.setdefault(str(_it.get("vente_id")), []).append(_it)
-
         _ventes_supa = []
         for _v in _rows_supa:
             _vid = str(_v.get("id"))
@@ -1779,7 +1381,8 @@ if menu == "Tableau de Bord APGIV":
                 "SousTotal": _sous_tot,
                 "Livraison": int(float(_v.get("livraison_fcfa") or _v.get("livraison") or 0)),
                 "Paiement": _v.get("mode_paiement") or _v.get("paiement") or "",
-                "Zone": _v.get("zone") or "", "Statut": _v.get("statut") or "",
+                "Zone": _v.get("zone") or "",
+                "Statut": _v.get("statut") or "",
                 "Code": _v.get("numero_facture") or _v.get("code") or "",
                 "Lot": _v.get("lot") or "",
                 "Telephone": _v.get("telephone_client") or _v.get("telephone") or "",
@@ -1828,7 +1431,7 @@ if menu == "Tableau de Bord APGIV":
         st.session_state.ventes = _ventes_supa
     except Exception:
         pass
-    # --- FIN FIX  ---
+   # --- FIN FIX ---
     mois_actuel = datetime.now().strftime("%m/%Y")
     ventes_mois = [v for v in st.session_state.ventes if mois_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_mois_nom = "— Aucune vente —"
@@ -1859,9 +1462,10 @@ if menu == "Tableau de Bord APGIV":
     st.dataframe(df_stock, width='stretch', hide_index=True, height=220)
     st.markdown("**✏ Agir sur un produit**")
     if st.session_state.stock:
-        p_sel = st.selectbox("Choisir un produit :", ["-- Choisir --"] + [f"{s['Produit']} (Stock : {s.get("Stock", 0)})" for s in st.session_state.stock], key="act_stock")
+        # CORRECTION BUG : guillemets simples à l'intérieur du f-string
+        p_sel = st.selectbox("Choisir un produit :", ["-- Choisir --"] + [f"{s['Produit']} (Stock : {s.get('Stock', 0)})" for s in st.session_state.stock], key="act_stock")
         if p_sel != "-- Choisir --":
-            prod_act = next(s for s in st.session_state.stock if f"{s['Produit']} (Stock : {s.get("Stock", 0)})" == p_sel)
+            prod_act = next(s for s in st.session_state.stock if f"{s['Produit']} (Stock : {s.get('Stock', 0)})" == p_sel)
             a1, a2, a3 = st.columns(3)
             with a1:
                 nouveau_prix = st.number_input("Nouveau Prix Unitaire", min_value=0, value=int(prod_act["Prix Unitaire"]), key="act_prix")
@@ -1884,8 +1488,8 @@ if menu == "Tableau de Bord APGIV":
                     st.session_state.stock = [s for s in st.session_state.stock if s["Produit"] != prod_act["Produit"]]
                     st.success(f"{prod_act['Produit']} supprimé !")
                     st.rerun()
-    # CORRECTION 3 : TOUT ce bloc Caisse etait hors du if menu == "Tableau de Bord APGIV" -> il s'affichait partout. Maintenant indente dedans.
-    st.markdown(f"""<div class="section-header" style="background: linear-gradient(90deg, {VERT} 0%, {VERT_FONCE} 60%, {OR} 100%);"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:14px">CAISSE INTELLIGENTE - VENTE + LIVRAISON + FACTURE PDF + Envoie WhatsApp</div></div>""", unsafe_allow_html=True)
+     # CORRECTION 3 : TOUT ce bloc Caisse etait hors du if menu == "Tableau de Bord APGIV" -> il s'affichait partout. Maintenant indente dedans.
+    st.markdown(f"""<div class="section-header" style="background: linear-gradient(90deg, {VERT} 0%, {VERT_FONCE} 60%, {OR}100%);"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:14px">CAISSE INTELLIGENTE - VENTE + LIVRAISON + FACTURE PDF + Envoie WhatsApp</div></div>""", unsafe_allow_html=True)
     col1,col2 = st.columns(2, gap="large")
     with col1:
         produit_sel = st.selectbox("Produit *", [s["Produit"] for s in st.session_state.stock])
@@ -1944,128 +1548,94 @@ if menu == "Tableau de Bord APGIV":
                                 supa_update_stock(s["id"], s["Stock"])
                             except Exception:
                                 pass
-            # TABLEAU DE BORD - Vente directe, Payée, avec Facture PDF auto
-                            # Même structure que Comptabilité, mais paiement direct, pas crédit
-                            numero_facture = generer_numero_facture()
-                            date_vente = datetime.now().date()
-                            type_client = "Particulier"
-                            nom_client = client_nom if client_nom else "Client comptoir"
-                            tel_client = client_tel if client_tel else ""
-                            vendeur_v = nom_agent
-                            # NOUVEAU - On recalcule, on ne fait plus confiance à total_vente qui peut être à 0 au moment du clic
-                            total_recalcule = sous_total + frais_liv
-                            total = total_recalcule
-                            avance = total_recalcule
-                            restant = 0
-                            statut = "Paye"
-            
-                            vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut, "mode_paiement": mode_paiement}
-                            vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_recalcule, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
-
-                            try:
-                                vente_created = supa_insert("ventes", vente_data)
-                                vente_id = None
-                                if isinstance(vente_created, list) and len(vente_created) > 0:
-                                    vente_id = vente_created[0].get("id")
-                                elif isinstance(vente_created, dict):
-                                    vente_id = vente_created.get("id")
-            
-                                # NOUVEAU - Lecture robuste du panier Tableau, plus jamais 0
-                                def _prix(it):
-                                    for k in ["Prix", "Prix U.", "Prix Unitaire", "prix", "prix_unitaire", "prix_unitaire_fcfa", "PU", "prix_u"]:
-                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
-                                            try:
-                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
-                                            except:
-                                                pass
-                                    return 0.0
-
-                                def _total_ligne(it, prix, qte):
-                                    for k in ["Total", "SousTotal", "sous_total", "montant", "total", "Total ligne"]:
-                                        if k in it and it.get(k) not in [None, "", 0, "0"]:
-                                            try:
-                                                return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
-                                            except:
-                                                pass
-                                    return prix * qte
-
-                                def _lot(it):
-                                    for k in ["Lot", "lot", "N Lot", "N° Lot", "numero_lot"]:
-                                        if k in it and it.get(k):
-                                            return str(it.get(k))
-                                    return "-"
-
-                                if vente_id:
-                                    for it in st.session_state.panier:
-                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
-
-            
-                                st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
-            
-                                # On garde pour la Facture PDF + WhatsApp qui existent déjà juste après dans ton code
-                                # APRÈS - Facture PDF veut l'ancien format 'vente'
-                                st.session_state.derniere_vente = vente
-                                st.session_state.derniere_vente_data = vente_data
-                                st.session_state["derniere_vente_items"] = list(st.session_state.panier)
-                                st.session_state["derniere_vente_paiement"] = mode_paiement
-                                st.session_state["derniere_vente_livraison"] = frais_liv
-                                st.session_state["derniere_vente_zone"] = zone_sel
-                                st.session_state["derniere_vente_sous_total"] = sous_total
-            
-                                # NE TOUCHE PAS à ton code Facture PDF + WhatsApp juste après, il utilise derniere_vente
-            
-                            except Exception as e:
-                                st.error(f"Erreur Supabase : {e}")
-                                st.code(str(e))
-                                # Pour compatibilité Facture PDF + WhatsApp + ligne 1623, on garde aussi l'ancien format 'vente'
-            vente = {
-                "N Facture": numero_facture,
-                "numero_facture": numero_facture,
-                "Date": datetime.now().strftime("%d/%m/%Y %H:%M"),
-                "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]),
-                "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]),
-                "SousTotal": sous_total,
-                "Livraison": frais_liv,
-                "Zone": zone_sel,
-                "Total": total_vente,
-                "Paiement": mode_paiement,
-                "Agent": nom_agent,
-                "Code": code_agent,
-                "Client": nom_client,
-                "Telephone": tel_client,
-                "Lignes": list(st.session_state.panier),
-                "Restant": 0,
-                "restant": 0,
-                "Statut": "Paye",
-                "statut": "Paye",
-            }
-
-            for a in st.session_state.agents:
-                if a["Code"]==code_agent:
-                    a["Commission"] += int(total_vente * 0.10)
+                        # TABLEAU DE BORD - Vente directe, Payée, avec Facture PDF auto
+                # Même structure que Comptabilité, mais paiement direct, pas crédit
+                numero_facture = generer_numero_facture()
+                date_vente = datetime.now().date()
+                type_client = "Particulier"
+                nom_client = client_nom if client_nom else "Client comptoir"
+                tel_client = client_tel if client_tel else ""
+                vendeur_v = nom_agent
+                total_recalcule = sous_total + frais_liv
+                total = total_recalcule
+                avance = total_recalcule
+                restant = 0
+                statut = "Paye"
+                vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total_recalcule)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)), "livraison_fcfa": int(float(frais_liv or 0)), "zone": zone_sel, "statut": statut, "mode_paiement": mode_paiement}
+                vente = {"N Facture": numero_facture, "numero_facture": numero_facture, "Date": datetime.now().strftime("%d/%m/%Y %H:%M"), "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]), "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]), "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_recalcule, "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent, "Client": client_nom, "Telephone": tel_client, "Lignes": list(st.session_state.panier), "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye"}
+                try:
+                    vente_created = supa_insert("ventes", vente_data)
+                    vente_id = None
+                    if isinstance(vente_created, list) and len(vente_created) > 0:
+                        vente_id = vente_created[0].get("id")
+                    elif isinstance(vente_created, dict):
+                        vente_id = vente_created.get("id")
+                    def _prix(it):
+                        for k in ["Prix Vente", "Prix", "Prix U.", "Prix Unitaire", "prix", "prix_unitaire", "prix_unitaire_fcfa", "PU", "prix_u"]:
+                            if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                try:
+                                    return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                except:
+                                    pass
+                        return 0.0
+                    def _total_ligne(it, prix, qte):
+                        for k in ["Total", "SousTotal", "sous_total", "montant", "total", "Total ligne"]:
+                            if k in it and it.get(k) not in [None, "", 0, "0"]:
+                                try:
+                                    return float(str(it.get(k)).replace("F", "").replace("CFA", "").replace(" ", "").replace(",", "."))
+                                except:
+                                    pass
+                        return prix * qte
+                    def _lot(it):
+                        for k in ["Lot", "lot", "N Lot", "N° Lot", "numero_lot"]:
+                            if k in it and it.get(k):
+                                return str(it.get(k))
+                        return "-"
+                    if vente_id:
+                        for it in st.session_state.panier:
+                            qte_v = int(it.get("Qte", it.get("quantite", 1)) or 1)
+                            prix_v = _prix(it)
+                            total_v = _total_ligne(it, prix_v, qte_v)
+                            supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": prix_v, "quantite": qte_v, "sous_total": total_v, "lot": _lot(it)})
+                    st.success(f"Vente {numero_facture} enregistrée sur Supabase - {total_vente} F payé en {mode_paiement}")
+                    st.session_state.derniere_vente = vente
+                    st.session_state.derniere_vente_data = vente_data
+                    st.session_state["derniere_vente_items"] = list(st.session_state.panier)
+                    st.session_state["derniere_vente_paiement"] = mode_paiement
+                    st.session_state["derniere_vente_livraison"] = frais_liv
+                    st.session_state["derniere_vente_zone"] = zone_sel
+                    st.session_state["derniere_vente_sous_total"] = sous_total
+                except Exception as e:
+                    st.error(f"Erreur Supabase : {e}")
+                    st.code(str(e))
+                vente = {
+                    "N Facture": numero_facture, "numero_facture": numero_facture,
+                    "Date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+                    "Produit": ", ".join([str(it.get("Produit", it.get("produit_nom", ""))) for it in st.session_state.panier]),
+                    "Qte": sum([int(it.get("Qte", it.get("quantite", 1))) for it in st.session_state.panier]),
+                    "SousTotal": sous_total, "Livraison": frais_liv, "Zone": zone_sel, "Total": total_vente,
+                    "Paiement": mode_paiement, "Agent": nom_agent, "Code": code_agent,
+                    "Client": nom_client, "Telephone": tel_client, "Lignes": list(st.session_state.panier),
+                    "Restant": 0, "restant": 0, "Statut": "Paye", "statut": "Paye",
+                }
+                for a in st.session_state.agents:
+                    if a["Code"]==code_agent:
+                        a["Commission"] += int(total_vente * 0.10)
+                        try:
+                            if a.get("id"):
+                                supa_update("agents", "id", a["id"], {"commission_fcfa": int(a["Commission"])})
+                        except Exception:
+                            pass
+                if choix_client == "-- Nouveau client --":
                     try:
-                        if a.get("id"):
-                            supa_update("agents", "id", a["id"], {"commission_fcfa": int(a["Commission"])})
+                        supa_insert("clients", {"nom": client_nom, "telephone": client_tel, "quartier": "", "ville": "Lome", "type_client": "Particulier"})
+                        st.session_state.clients = charger_clients_supabase()
                     except Exception:
                         pass
-            if choix_client == "-- Nouveau client --":
-                try:
-                    supa_insert("clients", {"nom": client_nom, "telephone": client_tel, "quartier": "", "ville": "Lome", "type_client": "Particulier"})
-                    st.session_state.clients = charger_clients_supabase()
-                except Exception:
-                    pass
-            try:
-                #cmd = supa_insert("commandes", {"numero": f"APG-{datetime.now().strftime('%Y%m%d%H%M%S')}", "canal": "siege", "statut": "payee", "sous_total_fcfa": sous_total, "frais_livraison_fcfa": frais_liv, "total_fcfa": total_vente, "adresse": f"{client_nom} - {zone_sel}"})
-                #for item in st.session_state.panier:
-                #    supa_insert("lignes_commande", {"commande_id": cmd["id"], "produit_id": item.get("id"), "quantite": item["Qte"], "prix_unitaire_fcfa": item["Prix Vente"]})
-                #supa_insert("paiements", {"commande_id": cmd["id"], "montant_fcfa": total_vente, "methode": mode_paiement, "reference": f"{code_agent}-{datetime.now().strftime('%H%M%S')}"})
-                pass
-            except Exception as e:
-                st.warning(f"Vente sauvée en local, Supabase : {e}")
-            st.session_state.panier = []
-            sync_ventes_auto_caisse()
-            st.success(f"Vente confirmée pour {client_nom} - {len(vente['Lignes'])} produits - Total {total_vente} F")
-            st.rerun()
+                st.session_state.panier = []
+                sync_ventes_auto_caisse()
+                st.success(f"Vente confirmée pour {client_nom} - {len(vente['Lignes'])} produits - Total {total_vente} F")
+                st.rerun()
         if st.session_state.derniere_vente:
             v = st.session_state.derniere_vente
             pdf_path = generer_facture_pdf(v)
@@ -2076,61 +1646,60 @@ if menu == "Tableau de Bord APGIV":
             msg = f"Bonjour {v['Client']} - Merci chez APGIV OS Gestion - {v['Produit']} x{v['Qte']} = {v['SousTotal']}F + Livraison {v['Livraison']}F = Total {v['Total']}F CFA - Zone {v['Zone']} - Paiement {v['Paiement']}. Votre facture PDF avec logo officiel est prete. L'Excellence au Naturel"
             wa_link = f"https://wa.me/{tel_clean}?text={urllib.parse.quote(msg)}"
             st.link_button(f"📱 Envoyer Facture - {v['Telephone']}", wa_link, width='stretch')
-    if st.session_state.panier:
-        st.markdown("### 🛒 Panier du client")
-        df_panier = pd.DataFrame([{
-        "Produit": i.get("Produit"),
-        "Type": i.get("Type"),
-        "Prix Appliqué": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0),
-        "Qte": int(i.get("Qte", 1)),
-        "Sous-total": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0) * int(i.get("Qte", 1))
-        } for i in st.session_state.panier])
-        st.dataframe(df_panier, use_container_width=True, hide_index=True)
-        if st.button("🗑 Vider le panier"):
-            st.session_state.panier = []
-            st.rerun()
-    if st.session_state.ventes:
-        st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
-        _c1, _c2, _c3 = st.columns(3)
-        _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
-        _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
-        _ag = _c2.selectbox("Filtre Agent", _agents)
-        _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "T-Money", "Flooz", "Mixx"], key="filtre_paie_journal")
-        _ventes_affichees = st.session_state.ventes
-        if _rech:
-            _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
-        if _ag != "Tous":
-            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
-        if _pay != "Tous":
-            _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
+        if st.session_state.panier:
+            st.markdown("### 🛒 Panier du client")
+            df_panier = pd.DataFrame([{
+                "Produit": i.get("Produit"), "Type": i.get("Type"),
+                "Prix Appliqué": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0),
+                "Qte": int(i.get("Qte", 1)),
+                "Sous-total": float(i.get("Prix Vente") or i.get("Prix Unitaire") or 0) * int(i.get("Qte", 1))
+            } for i in st.session_state.panier])
+            st.dataframe(df_panier, use_container_width=True, hide_index=True)
+            if st.button("🗑 Vider le panier"):
+                st.session_state.panier = []
+                st.rerun()
+        if st.session_state.ventes:
+            st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
+            _c1, _c2, _c3 = st.columns(3)
+            _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
+            _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
+            _ag = _c2.selectbox("Filtre Agent", _agents)
+            _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "T-Money", "Flooz", "Mixx"], key="filtre_paie_journal")
+            _ventes_affichees = st.session_state.ventes
+            if _rech:
+                _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
+            if _ag != "Tous":
+                _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
+            if _pay != "Tous":
+                _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
             # Journal = factures valides seulement, les ANNULEE restent dans Historique
             # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
             def _est_credit_en_cours(v):
                 _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
-                _pay = str(v.get("Paiement", v.get("paiement", "")) or "").upper()
-                _rest = float(v.get("restant_fcfa", v.get("Restant", v.get("restant", 0))) or 0)
+                _pay2 = str(v.get("Paiement", v.get("paiement", "")) or "").upper()
+                _rest = float(v.get("restant_fcfa", 0) or v.get("Restant", 0) or v.get("restant", 0) or 0)
                 if "CREDIT" in _stat or "CRÉDIT" in _stat or "PARTIEL" in _stat:
                     return True
-                if "CREDIT" in _pay or "CRÉDIT" in _pay or "PARTIEL" in _pay:
+                if "CREDIT" in _pay2 or "CRÉDIT" in _pay2 or "PARTIEL" in _pay2:
                     return True
                 if _rest > 0:
                     return True
-                _tot = float(v.get("Total", v.get("total", 0)) or 0)
-                _av = float(v.get("Avance", v.get("avance", v.get("avance_fcfa", 0))) or 0)
-                if _tot > 0 and _tot > _av and "ESPECE" not in _pay and "ESPÈCE" not in _pay:
+                _tot = float(v.get("Total", 0) or v.get("total", 0) or 0)
+                _av = float(v.get("Avance", 0) or v.get("avance", 0) or v.get("avance_fcfa", 0) or 0)
+                if _tot > 0 and _tot > _av and "ESPECE" not in _pay2 and "ESPÈCE" not in _pay2:
                     if "PAY" not in _stat and "SOLDE" not in _stat:
                         return True
                 return False
             # JOURNAL : on enrichit avec Supabase, par Code facture, car la memoire locale n'a pas Statut / Restant
             _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
             _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
-        _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Produit", "") or "").strip() != ""]
-        _df_j = pd.DataFrame(_ventes_affichees)
-        # FIX : si Livraison0 à 0 mais Total > SousTotal, on recalcule
-        if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
-            _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
-        st.dataframe(_df_j, width='stretch', hide_index=True)
-        
+            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Produit", "") or "").strip() != ""]
+            _df_j = pd.DataFrame(_ventes_affichees)
+            # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
+            if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
+                _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
+            st.dataframe(_df_j, width='stretch', hide_index=True)
+
 elif menu == "Historique Ventes":
     page_historique_ventes()
 
@@ -2160,18 +1729,13 @@ elif menu == "Magasin & Restockage":
                         supa_update("produits", "id", prod["id"], {"lot": lot_restock})
                     try:
                         supa_insert("mouvements_stock", {
-                            "produit": prod["Produit"],
-                            "type": "ENTREE_RESTOCK",
-                            "quantite": int(qte_restock),
-                            "stock_avant": int(prod["Stock"]) - int(qte_restock),
-                            "stock_apres": int(prod["Stock"]),
-                            "lot": lot_restock,
-                            "agent": restock_agent,
-                            "motif": f"Restockage - {fournisseur}"
+                            "produit": prod["Produit"], "type": "ENTREE_RESTOCK", "quantite": int(qte_restock),
+                            "stock_avant": int(prod["Stock"]) - int(qte_restock), "stock_apres": int(prod["Stock"]),
+                            "lot": lot_restock, "agent": restock_agent, "motif": f"Restockage - {fournisseur}"
                         })
                     except Exception:
                         pass
-                        st.success(f"✅Restockage OK - {prod_restock} +{qte_restock} - Lot {lot_restock} sauvegardé sur Supabase")
+                    st.success(f"✅Restockage OK - {prod_restock} +{qte_restock} - Lot {lot_restock} sauvegardé sur Supabase")
                 except Exception as e:
                     st.error(f"❌ ERREUR SUPABASE : {e} - Le stock n'a PAS été sauvegardé sur Supabase, recommence.")
                     st.stop()
@@ -2197,14 +1761,9 @@ elif menu == "Magasin & Restockage":
                             prod_r["Lot"] = nouveau_lot
                             try:
                                 supa_insert("mouvements_stock", {
-                                    "produit": p_rest,
-                                    "type": "CORRECTION",
-                                    "quantite": int(nouveau_stock_restock) - int(prod_r.get("Stock", 0)),
-                                    "stock_avant": int(prod_r.get("Stock", 0)),
-                                    "stock_apres": int(nouveau_stock_restock),
-                                    "lot": nouveau_lot,
-                                    "agent": "",
-                                    "motif": "Correction manuelle lot / stock"
+                                    "produit": p_rest, "type": "CORRECTION", "quantite": int(nouveau_stock_restock) - int(prod_r.get("Stock", 0)),
+                                    "stock_avant": int(prod_r.get("Stock", 0)), "stock_apres": int(nouveau_stock_restock),
+                                    "lot": nouveau_lot, "agent": "", "motif": "Correction manuelle lot / stock"
                                 })
                             except Exception:
                                 pass
@@ -2221,18 +1780,12 @@ elif menu == "Magasin & Restockage":
                                 supa_delete("produits", "id", prod_r["id"])
                             try:
                                 supa_insert("mouvements_stock", {
-                                    "produit": prod_r["Produit"],
-                                    "type": "SUPPRESSION",
-                                    "quantite": -int(prod_r.get("Stock", 0)),
-                                    "stock_avant": int(prod_r.get("Stock", 0)),
-                                    "stock_apres": 0,
-                                    "lot": prod_r.get("Lot", ""),
-                                    "agent": "",
-                                    "motif": "Produit supprime du magasin"
+                                    "produit": prod_r["Produit"], "type": "SUPPRESSION", "quantite": -int(prod_r.get("Stock", 0)),
+                                    "stock_avant": int(prod_r.get("Stock", 0)), "stock_apres": 0,
+                                    "lot": prod_r.get("Lot", ""), "agent": "", "motif": "Produit supprime du magasin"
                                 })
                             except Exception:
                                 pass
-
                         except Exception:
                             pass
                         st.session_state.stock = [s for s in st.session_state.stock if s["Produit"] != prod_r["Produit"]]
@@ -2258,15 +1811,13 @@ elif menu == "Magasin & Restockage":
                         st.warning("Ce produit existe deja. Change le nom ou modifie le stock dans Inventaire.")
                     else:
                         st.error("Erreur lors de la creation. Reessaie ou contacte le developpeur Enam")
-        # ── HISTORIQUE DES MOUVEMENTS - PRO ──
+    # ── HISTORIQUE DES MOUVEMENTS - PRO ──
     st.divider()
     st.markdown("### 📦 Historique des Mouvements de Stock")
-
     try:
         _mouv = supa_get("mouvements_stock") or []
     except Exception:
         _mouv = []
-
     if not _mouv:
         st.info("Aucun mouvement pour le moment. Fais un Restockage pour voir la 1ère ligne ici.")
     else:
@@ -2280,16 +1831,16 @@ elif menu == "Magasin & Restockage":
         _c1, _c2, _c3 = st.columns(3)
         with _c1:
             _tous_prods = []
-        try:
-            _tous_prods = [str(p.get("Produit", "")) for p in (supa_get("produits") or []) if p.get("Produit")]
-        except Exception:
-            pass
-        if not _tous_prods:
             try:
-                _tous_prods = [str(p.get("Produit", "")) for p in st.session_state.get("produits", []) if p.get("Produit")]
+                _tous_prods = [str(p.get("Produit", "")) for p in (supa_get("produits") or []) if p.get("Produit")]
             except Exception:
                 pass
-        _f_prod = st.selectbox("🔍 Produit", ["Tous"] + sorted(list(set(_tous_prods))), key="mouv_f_prod")
+            if not _tous_prods:
+                try:
+                    _tous_prods = [str(p.get("Produit", "")) for p in st.session_state.get("produits", []) if p.get("Produit")]
+                except Exception:
+                    pass
+            _f_prod = st.selectbox("🔍 Produit", ["Tous"] + sorted(list(set(_tous_prods))), key="mouv_f_prod")
         with _c2:
             _f_type = st.selectbox("🏷️ Type", ["Tous", "ENTREE_RESTOCK", "SORTIE_VENTE", "CORRECTION", "SUPPRESSION"], key="mouv_f_type")
         with _c3:
@@ -2300,7 +1851,6 @@ elif menu == "Magasin & Restockage":
             _df_m = _df_m[_df_m["type"].astype(str) == _f_type]
         if _f_agent != "Tous":
             _df_m = _df_m[_df_m["agent"].astype(str) == _f_agent]
-
         if len(_df_m) == 0:
             st.info(f"Aucun mouvement pour ce filtre : Produit = {_f_prod} / Type = {_f_type} / Agent = {_f_agent}")
             st.stop()
@@ -2316,10 +1866,8 @@ elif menu == "Magasin & Restockage":
         # Tableau pro
         _df_show = _df_m.copy()
         _df_show["Type"] = _df_show["type"].astype(str).replace({
-            "ENTREE_RESTOCK": "🟢 Entrée",
-            "SORTIE_VENTE": "🔴 Sortie",
-            "CORRECTION": "🟠 Correction",
-            "SUPPRESSION": "⚫ Suppression"
+            "ENTREE_RESTOCK": "🟢 Entrée", "SORTIE_VENTE": "🔴 Sortie",
+            "CORRECTION": "🟠 Correction", "SUPPRESSION": "⚫ Suppression"
         })
         _df_show["Qté"] = _df_show["quantite"].apply(lambda x: f"+{int(x)}" if int(x or 0) > 0 else f"{int(x or 0)}")
         _df_show["Stock"] = _df_show.apply(lambda r: f"{int(r.get('stock_avant', 0) or 0)} → {int(r.get('stock_apres', 0) or 0)}", axis=1)
@@ -2328,6 +1876,7 @@ elif menu == "Magasin & Restockage":
         })
         _df_show = _df_show.sort_values("Date", ascending=False)
         st.dataframe(_df_show, use_container_width=True, hide_index=True)
+
 
 elif menu == "Clients & Livraison":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">CLIENTS & LIVRAISON - FICHIER CLIENTS + ZONES</div></div>', unsafe_allow_html=True)
@@ -2359,17 +1908,17 @@ elif menu == "Clients & Livraison":
                 with cb1:
                     if st.button("💾 Enregistrer les modifications", key="btn_mod_client", type="primary", width='stretch'):
                         if cli_act.get("id"):
-                            supa_update("clients", "id", cli_act["id"], {"nom": mod_nom, "telephone": mod_tel, "pays": mod_pays, "ville": mod_ville, "commune": mod_commune, "quartier": mod_quartier, "type": mod_type})
-                            st.session_state.clients = charger_clients_supabase()
-                            st.success(f"{mod_nom} modifié !")
-                            st.rerun()
+                            supa_update("clients", "id", cli_act["id"], {"nom": mod_nom, "telephone": mod_tel, "pays": mod_pays, "ville": mod_ville, "commune": mod_commune, "quartier": mod_quartier, "type_client": mod_type})
+                        st.session_state.clients = charger_clients_supabase()
+                        st.success(f"{mod_nom} modifié !")
+                        st.rerun()
                 with cb2:
                     if st.button("🗑 Supprimer ce client", key="btn_del_client"):
                         if cli_act.get("id"):
                             supa_delete("clients", "id", cli_act["id"])
-                            st.session_state.clients = [c for c in st.session_state.clients if c.get("id") != cli_act["id"]]
-                            st.success(f"{cli_act['Nom']} supprimé !")
-                            st.rerun()
+                        st.session_state.clients = [c for c in st.session_state.clients if c.get("id") != cli_act["id"]]
+                        st.success(f"{cli_act['Nom']} supprimé !")
+                        st.rerun()
         st.markdown("**✏ Agir sur une zone de livraison**")
         if st.session_state.zones:
             z_sel = st.selectbox("Choisir une zone :", ["-- Choisir --"] + [z["Nom"] for z in st.session_state.zones], key="act_zone")
@@ -2403,7 +1952,7 @@ elif menu == "Clients & Livraison":
             if st.button("Creer Client", type="primary", width='stretch'):
                 if cl_nom and cl_tel:
                     try:
-                        supa_insert("clients", {"nom": cl_nom, "telephone": cl_tel, "pays": cl_pays, "ville": cl_ville, "commune": cl_commune, "quartier": cl_quartier, "type": cl_type})
+                        supa_insert("clients", {"nom": cl_nom, "telephone": cl_tel, "pays": cl_pays, "ville": cl_ville, "commune": cl_commune, "quartier": cl_quartier, "type_client": cl_type})
                         st.session_state.clients = charger_clients_supabase()
                         st.success(f"Client {cl_nom} cree !")
                         st.rerun()
@@ -2411,7 +1960,6 @@ elif menu == "Clients & Livraison":
                         st.error(f"Erreur : {e}")
                 else:
                     st.error("Nom + Telephone obligatoires")
-
         st.divider()
         st.markdown("**Simulateur livraison**")
         sim_total = st.number_input("Montant commande pour test", min_value=0, value=60000, step=5000)
@@ -2434,80 +1982,79 @@ elif menu == "Codes Agents":
     tab_tous, tab_boutique, tab_mlm = st.tabs(["Tous les codes", "🏪 Vendeurs Boutique", "🌐 Agents MLM"])
     with tab_tous:
         st.dataframe(pd.DataFrame(st.session_state.agents), width='stretch', hide_index=True)
-        st.caption("Boutique = vend au siège, pas de parrain, pas de filleuls. MLM = parrain + filleuls + niveau.")
-        st.markdown("**— Modifier un code**")
-        if st.session_state.agents:
-            a_mod = st.selectbox("Choisir un agent à modifier :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="mod_agent_sel")
-            if a_mod != "-- Choisir --":
-                ag_act = next(a for a in st.session_state.agents if f"{a['Nom']} ({a['Code']})" == a_mod)
-                m1, m2 = st.columns(2)
-                with m1:
-                    mod_nom_ag = st.text_input("Nom", value=ag_act.get("Nom",""), key="mod_ag_nom")
-                    mod_code_ag = st.text_input("Nouveau Code", value=ag_act.get("Code",""), key="mod_ag_code")
-                    mod_tel_ag = st.text_input("Téléphone", value=ag_act.get("Telephone",""), key="mod_ag_tel")
-                    mod_type_ag = st.selectbox("Type", ["Boutique", "MLM"], index=(["Boutique", "MLM"].index(ag_act.get("Type","Boutique")) if ag_act.get("Type","Boutique") in ["Boutique", "MLM"] else 0), key="mod_ag_type")
-                with m2:
-                    niveaux = ["Starter", "Distributeur", "Vendeur Boutique", "Bronze", "Argent", "Or", "Diamant"]
-                    mod_niveau_ag = st.selectbox("Nouveau Niveau", niveaux, index=(niveaux.index(ag_act.get("Niveau","Starter")) if ag_act.get("Niveau","Starter") in niveaux else 0), key="mod_ag_niveau")
-                    mod_parrain_ag = st.text_input("Parrain", value=ag_act.get("Parrain",""), key="mod_ag_parrain")
-                    mod_boutique_ag = st.text_input("Boutique", value=ag_act.get("Boutique",""), key="mod_ag_boutique")
-                    mod_comm_ag = st.number_input("Commission", value=float(ag_act.get("Commission", 0) or 0), key="mod_ag_comm")
-                if st.button("💾 Modifier cet agent", key="btn_mod_agent_tous"):
-                    if ag_act.get("id"):
-                        supa_update("agents", "id", ag_act["id"], {"nom": mod_nom_ag, "code": mod_code_ag, "telephone": mod_tel_ag, "type": mod_type_ag, "niveau": mod_niveau_ag, "parrain": mod_parrain_ag, "boutique": mod_boutique_ag, "commission": mod_comm_ag})
-                        ag_act["Nom"] = mod_nom_ag
-                        ag_act["Code"] = mod_code_ag
-                        ag_act["Telephone"] = mod_tel_ag
-                        ag_act["Type"] = mod_type_ag
-                        ag_act["Niveau"] = mod_niveau_ag
-                        ag_act["Parrain"] = mod_parrain_ag
-                        ag_act["Boutique"] = mod_boutique_ag
-                        ag_act["Commission"] = mod_comm_ag
-                        st.success(f"{ag_act['Nom']} modifié !")
-                        st.rerun()
-        st.divider()
-        st.markdown("**🗑 Supprimer un code de test**")
-        if st.session_state.agents:
-            a_suppr = st.selectbox("Supprimer un code (test) :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="suppr_agent_tous")
-            if a_suppr != "-- Choisir --" and st.button("🗑 Supprimer ce code", key="btn_suppr_agent_tous"):
-                a_del = next(a for a in st.session_state.agents if f"{a['Nom']} ({a['Code']})" == a_suppr)
-                if a_del.get("id"):
-                    try:
-                        supa_delete("agents", "id", a_del["id"])
-                    except Exception as e:
-                        st.error(f"Erreur Supabase : {e}")
-                st.session_state.agents = [a for a in st.session_state.agents if a["Code"] != a_del["Code"]]
-                st.success(f"{a_del['Nom']} supprimé !")
+    st.caption("Boutique = vend au siège, pas de parrain, pas de filleuls. MLM = parrain + filleuls + niveau.")
+    st.markdown("**— Modifier un code**")
+    if st.session_state.agents:
+        a_mod = st.selectbox("Choisir un agent à modifier :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="mod_agent_sel")
+        if a_mod != "-- Choisir --":
+            ag_act = next(a for a in st.session_state.agents if f"{a['Nom']} ({a['Code']})" == a_mod)
+            m1, m2 = st.columns(2)
+            with m1:
+                mod_nom_ag = st.text_input("Nom", value=ag_act.get("Nom",""), key="mod_ag_nom")
+                mod_code_ag = st.text_input("Nouveau Code", value=ag_act.get("Code",""), key="mod_ag_code")
+                mod_tel_ag = st.text_input("Téléphone", value=ag_act.get("Telephone",""), key="mod_ag_tel")
+                mod_type_ag = st.selectbox("Type", ["Boutique", "MLM"], index=(["Boutique", "MLM"].index(ag_act.get("Type","Boutique")) if ag_act.get("Type","Boutique") in ["Boutique", "MLM"] else 0), key="mod_ag_type")
+            with m2:
+                niveaux = ["Starter", "Distributeur", "Vendeur Boutique", "Bronze", "Argent", "Or", "Diamant"]
+                mod_niveau_ag = st.selectbox("Nouveau Niveau", niveaux, index=(niveaux.index(ag_act.get("Niveau","Starter")) if ag_act.get("Niveau","Starter") in niveaux else 0), key="mod_ag_niveau")
+                mod_parrain_ag = st.text_input("Parrain", value=ag_act.get("Parrain",""), key="mod_ag_parrain")
+                mod_boutique_ag = st.text_input("Boutique", value=ag_act.get("Boutique",""), key="mod_ag_boutique")
+                mod_comm_ag = st.number_input("Commission", value=float(ag_act.get("Commission", 0) or 0), key="mod_ag_comm")
+            if st.button("💾 Modifier cet agent", key="btn_mod_agent_tous"):
+                if ag_act.get("id"):
+                    supa_update("agents", "id", ag_act["id"], {"nom": mod_nom_ag, "code": mod_code_ag, "telephone": mod_tel_ag, "type_agent": mod_type_ag, "niveau": mod_niveau_ag, "parrain": mod_parrain_ag, "boutique": mod_boutique_ag, "commission_fcfa": mod_comm_ag})
+                ag_act["Nom"] = mod_nom_ag
+                ag_act["Code"] = mod_code_ag
+                ag_act["Telephone"] = mod_tel_ag
+                ag_act["Type"] = mod_type_ag
+                ag_act["Niveau"] = mod_niveau_ag
+                ag_act["Parrain"] = mod_parrain_ag
+                ag_act["Boutique"] = mod_boutique_ag
+                ag_act["Commission"] = mod_comm_ag
+                st.success(f"{ag_act['Nom']} modifié !")
                 st.rerun()
-
-            st.divider()   
-            st.markdown("**Créer un nouveau code**")
-            new_type = st.selectbox("Type *", ["Boutique", "MLM"])
-            new_nom = st.text_input("Nouveau Nom Agent / Vendeur")
-            new_code = st.text_input("Code Unique", placeholder="APG-005")
-            new_tel = st.text_input("Téléphone", placeholder="90 12 34 56")
-            if new_type == "Boutique":
-                new_boutique = st.selectbox("Boutique", ["Siège Dékon", "Boutique Agoè", "Boutique Autre"])
-                new_parrain = "Siège"
-                new_niveau = "Vendeur Boutique"
+    st.divider()
+    st.markdown("**🗑 Supprimer un code de test**")
+    if st.session_state.agents:
+        a_suppr = st.selectbox("Supprimer un code (test) :", ["-- Choisir --"] + [f"{a['Nom']} ({a['Code']})" for a in st.session_state.agents], key="suppr_agent_tous")
+        if a_suppr != "-- Choisir --" and st.button("🗑 Supprimer ce code", key="btn_suppr_agent_tous"):
+            a_del = next(a for a in st.session_state.agents if f"{a['Nom']} ({a['Code']})" == a_suppr)
+            if a_del.get("id"):
+                try:
+                    supa_delete("agents", "id", a_del["id"])
+                except Exception as e:
+                    st.error(f"Erreur Supabase : {e}")
+            st.session_state.agents = [a for a in st.session_state.agents if a["Code"] != a_del["Code"]]
+            st.success(f"{a_del['Nom']} supprimé !")
+            st.rerun()
+    st.divider()
+    st.markdown("**Créer un nouveau code**")
+    new_type = st.selectbox("Type *", ["Boutique", "MLM"])
+    new_nom = st.text_input("Nouveau Nom Agent / Vendeur")
+    new_code = st.text_input("Code Unique", placeholder="APG-005")
+    new_tel = st.text_input("Téléphone", placeholder="90 12 34 56")
+    if new_type == "Boutique":
+        new_boutique = st.selectbox("Boutique", ["Siège Dékon", "Boutique Agoè", "Boutique Autre"])
+        new_parrain = "Siège"
+        new_niveau = "Vendeur Boutique"
+    else:
+        new_boutique = "Siège Dékon"
+        new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["PDG"])
+        new_niveau = st.selectbox("Niveau", ["Starter", "Distributeur", "Leader"])
+    if st.button("Attribuer Code", width='stretch'):
+        if new_nom and new_code:
+            if any(a["Code"] == new_code for a in st.session_state.agents):
+                st.error(f"Code {new_code} déjà utilisé !")
             else:
-                new_boutique = "Siège Dékon"
-                new_parrain = st.selectbox("Parrain", [a["Nom"] for a in st.session_state.agents] + ["PDG"])
-                new_niveau = st.selectbox("Niveau", ["Starter", "Distributeur", "Leader"])
-            if st.button("Attribuer Code", width='stretch'):
-                if new_nom and new_code:
-                    if any(a["Code"] == new_code for a in st.session_state.agents):
-                        st.error(f"Code {new_code} déjà utilisé !")
-                    else:
-                        try:
-                            supa_insert("agents", {"nom": new_nom, "code": new_code, "type_agent": new_type, "niveau": new_niveau, "parrain": new_parrain, "telephone": new_tel, "boutique": new_boutique, "commission_fcfa": 0})
-                        except Exception:
-                            supa_insert("agents", {"nom": new_nom, "code": new_code, "niveau": new_niveau, "parrain": new_parrain, "commission_fcfa": 0})
-                        st.session_state.agents = charger_agents_supabase()
-                        st.success(f"{new_type} {new_nom} créé : {new_code} !")
-                        st.rerun()
-                else:
-                    st.error("Nom + Code obligatoires")
+                try:
+                    supa_insert("agents", {"nom": new_nom, "code": new_code, "type_agent": new_type, "niveau": new_niveau, "parrain": new_parrain, "telephone": new_tel, "boutique": new_boutique, "commission_fcfa": 0})
+                except Exception:
+                    supa_insert("agents", {"nom": new_nom, "code": new_code, "niveau": new_niveau, "parrain": new_parrain, "commission_fcfa": 0})
+                st.session_state.agents = charger_agents_supabase()
+                st.success(f"{new_type} {new_nom} créé : {new_code} !")
+                st.rerun()
+        else:
+            st.error("Nom + Code obligatoires")
     with tab_boutique:
         st.markdown("**Vendeurs Boutique — vente au siège Dékon, ventes directe sans commission MLM**")
         if boutique:
@@ -2535,7 +2082,6 @@ elif menu == "Codes Agents":
                     st.write(f"👑 **{agent['Nom']} ({agent['Niveau']})** → {', '.join(filleuls)} | Commission: {agent['Commission']} F")
         else:
             st.info("Aucun agent MLM pour le moment.")
-
 
 elif menu == "MLM & Reseau":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">MLM & RESEAU - GESTION COMPLETE</div></div>', unsafe_allow_html=True)
@@ -2599,13 +2145,14 @@ elif menu == "MLM & Reseau":
             with mc2:
                 niveaux_mlm = ["Starter", "Distributeur", "Leader", "Bronze", "Argent", "Or", "Diamant"]
                 mod_niveau_mlm = st.selectbox("Nouveau Niveau *", niveaux_mlm, index=(niveaux_mlm.index(a_sel.get("Niveau","Starter")) if a_sel.get("Niveau","Starter") in niveaux_mlm else 0), key="mlm_corr_niveau")
-                mod_parrain_mlm = st.selectbox("Nouveau Parrain *", ["PDG"] + [a["Nom"] for a in agents_mlm], index=(["PDG"] + [a["Nom"] for a in agents_mlm].index(a_sel.get("Parrain","PDG")) if a_sel.get("Parrain","PDG") in ["PDG"] + [a["Nom"] for a in agents_mlm] else 0), key="mlm_corr_parrain")
+                # CORRECTION BUG : parenthèses pour .index() sur la liste complète
+                mod_parrain_mlm = st.selectbox("Nouveau Parrain *", ["PDG"] + [a["Nom"] for a in agents_mlm], index=( (["PDG"] + [a["Nom"] for a in agents_mlm]).index(a_sel.get("Parrain","PDG")) if a_sel.get("Parrain","PDG") in ["PDG"] + [a["Nom"] for a in agents_mlm] else 0), key="mlm_corr_parrain")
                 mod_boutique_mlm = st.text_input("Boutique", value=a_sel.get("Boutique",""), key="mlm_corr_boutique")
                 mod_comm_mlm = st.number_input("Commission", value=float(a_sel.get("Commission", 0) or 0), key="mlm_corr_comm")
             if st.button("💾 Enregistrer la correction", width='stretch', key="mlm_save"):
                 try:
                     if a_sel.get("id"):
-                        supa_update("agents", "id", a_sel["id"], {"nom": mod_nom_mlm, "code": mod_code_mlm, "telephone": mod_tel_mlm, "type": mod_type_mlm, "niveau": mod_niveau_mlm, "parrain": mod_parrain_mlm, "boutique": mod_boutique_mlm, "commission": mod_comm_mlm})
+                        supa_update("agents", "id", a_sel["id"], {"nom": mod_nom_mlm, "code": mod_code_mlm, "telephone": mod_tel_mlm, "type_agent": mod_type_mlm, "niveau": mod_niveau_mlm, "parrain": mod_parrain_mlm, "boutique": mod_boutique_mlm, "commission_fcfa": mod_comm_mlm})
                     a_sel["Nom"] = mod_nom_mlm
                     a_sel["Code"] = mod_code_mlm
                     a_sel["Telephone"] = mod_tel_mlm
@@ -2674,17 +2221,17 @@ elif menu == "Temoignages Clients":
                 nouvelle_note = st.slider("Nouvelle Note", 1, 5, int(tem_act.get("Note", 5)), key="mod_note_tem")
             with m2:
                 nouveau_produit_tem = st.selectbox("Nouveau Produit", [s["Produit"] for s in st.session_state.stock], key="mod_produit_tem")
-                if st.button("💾 Enregistrer la modification", key="btn_mod_tem"):
-                    try:
-                        if tem_act.get("id"):
-                            supa_update("temoignages", "id", tem_act["id"], {"message": nouveau_msg, "note": int(nouvelle_note), "produit": nouveau_produit_tem})
-                        tem_act["Message"] = nouveau_msg
-                        tem_act["Note"] = int(nouvelle_note)
-                        tem_act["Produit"] = nouveau_produit_tem
-                        st.success(f"Témoignage de {tem_act['Client']} modifié !")
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Erreur : {e}")
+            if st.button("💾 Enregistrer la modification", key="btn_mod_tem"):
+                try:
+                    if tem_act.get("id"):
+                        supa_update("temoignages", "id", tem_act["id"], {"message": nouveau_msg, "note": int(nouvelle_note), "produit": nouveau_produit_tem})
+                    tem_act["Message"] = nouveau_msg
+                    tem_act["Note"] = int(nouvelle_note)
+                    tem_act["Produit"] = nouveau_produit_tem
+                    st.success(f"Témoignage de {tem_act['Client']} modifié !")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Erreur : {e}")
     st.divider()
     st.markdown("**🗑 Supprimer un témoignage**")
     if st.session_state.temoignages:
@@ -2720,9 +2267,9 @@ elif menu == "Inventaire":
         st.subheader("1. Comptage physique")
         inventaire_rows = []
         for _, row in df_theo.iterrows():
-            inventaire_rows.append({"Produit": row.get("Produit", row.get("Nom", row.get("Nom Produit", "Inconnu"))), "Lot": row.get("Lot","-"), "Peremption": row.get("Peremption","-"), "Theorique": row.get("Stock", row.get("Theorique", 0)), "Reel": row.get("Stock", row.get("Theorique", 0)), "Prix": row.get("Prix Unitaire", row.get("Prix", 0)), "Theorique": int(row.get("Stock", 0)), "Reel": int(row.get("Stock", 0)), "Etat": "Bon", "Raison ecart": ""})
+            inventaire_rows.append({"Produit": row.get("Produit", row.get("Nom", row.get("Nom Produit", "Inconnu"))), "Lot": row.get("Lot","-"), "Peremption": row.get("Peremption","-"), "Theorique": int(row.get("Stock", 0)), "Reel": int(row.get("Stock", 0)), "Prix": row.get("Prix Unitaire", row.get("Prix", 0)), "Etat": "Bon", "Raison ecart": ""})
         df_edit = pd.DataFrame(inventaire_rows)
-        edited = st.data_editor(df_edit, column_config={"Produit": st.column_config.TextColumn(disabled=True), "Lot": st.column_config.TextColumn(disabled=True), "Peremption": st.column_config.TextColumn(disabled=True), "Prix Achat": st.column_config.NumberColumn(disabled=True, format="%d F"), "Theorique": st.column_config.NumberColumn(disabled=True), "Reel": st.column_config.NumberColumn(min_value=0, step=1), "Etat": st.column_config.SelectboxColumn(options=["Bon", "Endommagé", "Ecran cassé", "Incomplet", "Volé", "Perdu"], required=True), "Raison ecart": st.column_config.TextColumn()}, hide_index=True, width='stretch', height=350, key="inventaire_editor")
+        edited = st.data_editor(df_edit, column_config={"Produit": st.column_config.TextColumn(disabled=True), "Lot": st.column_config.TextColumn(disabled=True), "Peremption": st.column_config.TextColumn(disabled=True), "Prix": st.column_config.NumberColumn(disabled=True, format="%d F"), "Theorique": st.column_config.NumberColumn(disabled=True), "Reel": st.column_config.NumberColumn(min_value=0, step=1), "Etat": st.column_config.SelectboxColumn(options=["Bon", "Endommagé", "Ecran cassé", "Incomplet", "Volé", "Perdu"], required=True), "Raison ecart": st.column_config.TextColumn()}, hide_index=True, width='stretch', height=350, key="inventaire_editor")
         st.subheader("2. Validation et calcul")
         col1, col2 = st.columns(2)
         user_compte = col1.text_input("Qui a compté ? *", placeholder="ENAM")
@@ -2735,8 +2282,8 @@ elif menu == "Inventaire":
                 manquants = edited[edited["Reel"] < edited["Theorique"]].copy()
                 manquants["Qte manquante"] = manquants["Theorique"] - manquants["Reel"]
                 endommages = edited[edited["Etat"] != "Bon"]
-                perte_manquants = int((manquants["Qte manquante"] * manquants["Prix Achat"]).sum()) if len(manquants) else 0
-                perte_endommages = int((endommages["Prix Achat"] * endommages["Reel"]).sum() * 0.5) if len(endommages) else 0
+                perte_manquants = int((manquants["Qte manquante"] * manquants["Prix"]).sum()) if len(manquants) else 0
+                perte_endommages = int((endommages["Prix"] * endommages["Reel"]).sum() * 0.5) if len(endommages) else 0
                 perte_totale = perte_manquants + perte_endommages
                 nb_theo = int(edited["Theorique"].sum())
                 nb_reel = int(edited["Reel"].sum())
@@ -2748,7 +2295,7 @@ elif menu == "Inventaire":
                 c4.metric("Fiabilite", f"{fiabilite:.1f} %")
                 if not manquants.empty:
                     st.error("Manquants :")
-                    st.dataframe(manquants[["Produit", "Lot", "Theorique", "Reel", "Qte manquante", "Prix Achat", "Raison ecart"]], width='stretch', hide_index=True)
+                    st.dataframe(manquants[["Produit", "Lot", "Theorique", "Reel", "Qte manquante", "Prix", "Raison ecart"]], width='stretch', hide_index=True)
                 if not endommages.empty:
                     st.warning("Endommages :")
                     st.dataframe(endommages, width='stretch', hide_index=True)
@@ -2786,7 +2333,6 @@ elif menu == "Inventaire":
         st.caption("Le systeme compare automatiquement ton stock theorique avec la realite")
         df_auto = pd.DataFrame(st.session_state.stock)
         stock_theo_total = int(df_auto["Stock"].sum()) if len(df_auto) else 0
-        
         prix_col_auto = "Prix Unitaire" if "Prix Unitaire" in df_auto.columns else "Prix" if "Prix" in df_auto.columns else None
         valeur_theo_auto = int((df_auto[prix_col_auto] * df_auto["Stock"]).sum()) if len(df_auto) and prix_col_auto else 0
         avec_fiche = 0
@@ -2846,7 +2392,7 @@ elif menu == "Inventaire":
                 if _details:
                     _df_det = pd.DataFrame(_details)
                     # On renomme pour affichage PRO
-                    _df_det = _df_det.rename(columns={"Produit":"Produit","Theorique":"Théorique","Reel":"Réel","Prix":"Prix (F)","Etat":"État","Raison ecart":"Raison écart"})
+                    _df_det = _df_det.rename(columns={"Produit": "Produit", "Theorique": "Théorique", "Reel": "Réel", "Prix": "Prix (F)", "Etat": "État", "Raison ecart": "Raison écart"})
                     _c1, _c2, _c3 = st.columns(3)
                     _c1.metric("Produits comptés", len(_df_det))
                     _c2.metric("Ecarts", 0)
@@ -2854,7 +2400,6 @@ elif menu == "Inventaire":
                     st.dataframe(_df_det, width="stretch", hide_index=True)
                 else:
                     st.info("Aucun détail pour cet inventaire.")
-
         else:
             st.info("Aucun historique")
     with tab_params:
@@ -2868,7 +2413,7 @@ elif menu == "Inventaire":
             confirm_pin = st.text_input("Confirmer nouveau PIN *", type="password")
             submit = st.form_submit_button("Changer le code PIN", type="primary", width='stretch')
             if submit:
-                est_urgence_pin = (old_pin == st.session_state.get("CODE_URGENCE_PDG", "") and old_pin != ""and nom_agent_urg_pin.strip() != "")
+                est_urgence_pin = (old_pin == st.session_state.get("CODE_URGENCE_PDG", "") and old_pin != "" and nom_agent_urg_pin.strip() != "")
                 if not est_urgence_pin and hashlib.sha256(old_pin.encode()).hexdigest() != hashlib.sha256(st.session_state.pin.encode()).hexdigest():
                     st.error("Ancien code PIN incorrect")
                 elif len(new_pin) < 4:
@@ -2894,8 +2439,9 @@ elif menu == "Comptabilite Centrale":
         if not isinstance(_va, dict):
             _va = {}
         _vm = today_data.get("ventes_manuelles") or []
-        soldes_theoriques[m] = _ouv.get(m, 0) + _va.get(m, 0) + sum(float(v.get("montant") or v.get("Total") or 0) if isinstance(v, dict) else 0 for v in _vm if isinstance(v, dict) and (v.get("methode") == m or v.get("mode_paiement") == m or v.get("Paiement") == m or True))
-        # --- Correctif Transferts : Interne = TOTAL pareil, Externe = TOTAL diminue ---
+        # CORRECTION BUG : enlever "or True" qui comptait chaque vente manuelle 4 fois
+        soldes_theoriques[m] = _ouv.get(m, 0) + _va.get(m, 0) + sum(float(v.get("montant") or v.get("Total") or 0) if isinstance(v, dict) else 0 for v in _vm if isinstance(v, dict) and (v.get("methode") == m or v.get("mode_paiement") == m or v.get("Paiement") == m))
+    # --- Correctif Transferts : Interne = TOTAL pareil, Externe = TOTAL diminue ---
     for t in today_data.get("transferts", []):
         mont = t.get("montant", 0) or 0
         de_t = t.get("de", "")
@@ -2905,7 +2451,7 @@ elif menu == "Comptabilite Centrale":
             soldes_theoriques[de_t] -= mont
         if type_t == "Interne" and vers_t in soldes_theoriques:
             soldes_theoriques[vers_t] += mont
-    # Externe : on ne rajoute rien, l'argent est sorti
+        # Externe : on ne rajoute rien, l'argent est sorti
     c1, c2, c3, c4, c5 = st.columns(5)
     c1.metric("Espèces", f"{soldes_theoriques['Espèces']:,} F")
     c2.metric("Flooz", f"{soldes_theoriques['Flooz']:,} F")
@@ -2913,7 +2459,6 @@ elif menu == "Comptabilite Centrale":
     c4.metric("Mixx", f"{soldes_theoriques['Mixx']:,} F")
     c5.metric("TOTAL", f"{sum(soldes_theoriques.values()):,} F")
     st.caption(f"Journée du {date.today().strftime('%d/%m/%Y')} | Ventes auto Tableau de Bord APGIV : {sum(today_data['ventes_auto'].values()):,} F")
-    
     st.divider()
     tabs = st.tabs(["Ouverture", "Opérations", "Transfert", "Clôture", "Contrôle", "📄 Rapports PDF PDG"])
     with tabs[0]:
@@ -2926,47 +2471,47 @@ elif menu == "Comptabilite Centrale":
             _o3.metric("📱 TMoney", f"{int(_ouv.get('TMoney', 0)):,} F")
             _o4.metric("📱 Mixx", f"{int(_ouv.get('Mixx', 0)):,} F")
             st.caption(f"Total ouverture : {int(sum(_ouv.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
-# --- ✏️ Corriger Ouverture en cas d'erreur ---
+        # --- ✏️ Corriger Ouverture en cas d'erreur ---
             with st.expander("✏️ Modifier / ❌ Annuler Ouverture - en cas d'erreur"):
-                        st.caption(f"Ouvert par : {today_data.get('ouverture_par','')} - Code : {today_data.get('ouverture_code','-')}")
-                        with st.form("corriger_ouverture"):
-                            cc1, cc2 = st.columns(2)
-                            code_corr = cc1.text_input("Code agent * pour confirmer correction", placeholder="Ex: APG-001")
-                            mod_espece = cc1.number_input("Espèces corrigées", 0, step=1000, value=int(_ouv.get('Espèces', 0)))
-                            mod_flooz = cc2.number_input("Flooz corrigés", 0, step=1000, value=int(_ouv.get('Flooz', 0)))
-                            mod_tmoney = cc1.number_input("TMoney corrigés", 0, step=1000, value=int(_ouv.get('TMoney', 0)))
-                            mod_mixx = cc2.number_input("Mixx corrigés", 0, step=1000, value=int(_ouv.get('Mixx', 0)))
-                            b_mod, b_ann = st.columns(2)
-                            btn_mod = b_mod.form_submit_button("✏️ Modifier Ouverture", width="stretch")
-                            btn_ann = b_ann.form_submit_button("❌ Annuler Ouverture", width="stretch")
-                            if btn_mod:
-                                if not code_corr:
-                                    st.error("Code agent obligatoire pour modifier")
-                                else:
-                                    ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
-                                    nouveau = {"Espèces": mod_espece, "Flooz": mod_flooz, "TMoney": mod_tmoney, "Mixx": mod_mixx}
-                                    nouveau_total = int(sum(nouveau.values()))
-                                    today_data["ouverture"] = nouveau
-                                    today_data["ouverture_code"] = code_corr
-                                    add_log_caisse(today_data, "MODIFICATION OUVERTURE", today_data.get("ouverture_par",""), nouveau_total, "", f"Code: {code_corr} - Ancien: {ancien_total:,} -> Nouveau: {nouveau_total:,}")
-                                    all_data[today_str] = today_data
-                                    save_caisse(all_data)
-                                    st.success("Ouverture modifiée - tracée dans Journal PDG")
-                                    st.rerun()
-                            if btn_ann:
-                                if not code_corr:
-                                    st.error("Code agent obligatoire pour annuler")
-                                else:
-                                    ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
-                                    add_log_caisse(today_data, "ANNULATION OUVERTURE", today_data.get("ouverture_par",""), ancien_total, "", f"Code: {code_corr} - Ouverture annulée, à refaire")
-                                    today_data["ouverture"] = {}
-                                    today_data["ouverture_par"] = ""
-                                    today_data["ouverture_code"] = ""
-                                    today_data["heure_ouverture"] = ""
-                                    all_data[today_str] = today_data
-                                    save_caisse(all_data)
-                                    st.warning("Ouverture annulée - refais l'Ouverture")
-                                    st.rerun()
+                st.caption(f"Ouvert par : {today_data.get('ouverture_par','')} - Code : {today_data.get('ouverture_code','-')}")
+                with st.form("corriger_ouverture"):
+                    cc1, cc2 = st.columns(2)
+                    code_corr = cc1.text_input("Code agent * pour confirmer correction", placeholder="Ex: APG-001")
+                    mod_espece = cc1.number_input("Espèces corrigées", 0, step=1000, value=int(_ouv.get('Espèces', 0)))
+                    mod_flooz = cc2.number_input("Flooz corrigés", 0, step=1000, value=int(_ouv.get('Flooz', 0)))
+                    mod_tmoney = cc1.number_input("TMoney corrigés", 0, step=1000, value=int(_ouv.get('TMoney', 0)))
+                    mod_mixx = cc2.number_input("Mixx corrigés", 0, step=1000, value=int(_ouv.get('Mixx', 0)))
+                    b_mod, b_ann = st.columns(2)
+                    btn_mod = b_mod.form_submit_button("✏️ Modifier Ouverture", width="stretch")
+                    btn_ann = b_ann.form_submit_button("❌ Annuler Ouverture", width="stretch")
+                    if btn_mod:
+                        if not code_corr:
+                            st.error("Code agent obligatoire pour modifier")
+                        else:
+                            ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
+                            nouveau = {"Espèces": mod_espece, "Flooz": mod_flooz, "TMoney": mod_tmoney, "Mixx": mod_mixx}
+                            nouveau_total = int(sum(nouveau.values()))
+                            today_data["ouverture"] = nouveau
+                            today_data["ouverture_code"] = code_corr
+                            add_log_caisse(today_data, "MODIFICATION OUVERTURE", today_data.get("ouverture_par",""), nouveau_total, "", f"Code: {code_corr} - Ancien: {ancien_total:,} -> Nouveau: {nouveau_total:,}")
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.success("Ouverture modifiée - tracée dans Journal PDG")
+                            st.rerun()
+                    if btn_ann:
+                        if not code_corr:
+                            st.error("Code agent obligatoire pour annuler")
+                        else:
+                            ancien_total = int(sum(_ouv.get(k, 0) for k in ['Espèces', 'Flooz', 'TMoney', 'Mixx']))
+                            add_log_caisse(today_data, "ANNULATION OUVERTURE", today_data.get("ouverture_par",""), ancien_total, "", f"Code: {code_corr} - Ouverture annulée, à refaire")
+                            today_data["ouverture"] = {}
+                            today_data["ouverture_par"] = ""
+                            today_data["ouverture_code"] = ""
+                            today_data["heure_ouverture"] = ""
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.warning("Ouverture annulée - refais l'Ouverture")
+                            st.rerun()
 
 
         else:
@@ -2977,30 +2522,30 @@ elif menu == "Comptabilite Centrale":
                 st.error(st.session_state["erreur_caisse"])
                 del st.session_state["erreur_caisse"]
             with st.form("ouverture"):
-                    c1, c2 = st.columns(2)
-                    user_ouv = c1.text_input("Qui ouvre ? *", placeholder="Ex: Diane")
-                    code_ouv = c2.text_input("Code agent *", placeholder="Ex: APG-001")
-                    o_espece = c1.number_input("Espèces", 0, step=1000)
-                    o_flooz = c2.number_input("Flooz", 0, step=1000)
-                    o_tmoney = c1.number_input("TMoney", 0, step=1000)
-                    o_mixx = c2.number_input("Mixx", 0, step=1000)
-                    if st.form_submit_button("Valider Ouverture", width="stretch"):
-                        if not user_ouv or not code_ouv:
-                            st.error("Nom et Code agent obligatoires")
-                        else:
-                            try:
-                                _total_ouv = o_espece + o_flooz + o_tmoney + o_mixx
-                                today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
-                                today_data["ouverture_par"] = user_ouv
-                                today_data["ouverture_code"] = code_ouv
-                                today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
-                                add_log_caisse(today_data, "OUVERTURE", user_ouv, _total_ouv)
-                                all_data[today_str] = today_data
-                                save_caisse(all_data)
-                                st.session_state["msg_ouverture"] = f"Caisse ouverte par {user_ouv} ({code_ouv}) - {_total_ouv} F"
-                                st.rerun()
-                            except Exception as e:
-                                st.error(f"Erreur ouverture : {e}")
+                c1, c2 = st.columns(2)
+                user_ouv = c1.text_input("Qui ouvre ? *", placeholder="Ex: Diane")
+                code_ouv = c2.text_input("Code agent *", placeholder="Ex: APG-001")
+                o_espece = c1.number_input("Espèces", 0, step=1000)
+                o_flooz = c2.number_input("Flooz", 0, step=1000)
+                o_tmoney = c1.number_input("TMoney", 0, step=1000)
+                o_mixx = c2.number_input("Mixx", 0, step=1000)
+                if st.form_submit_button("Valider Ouverture", width="stretch"):
+                    if not user_ouv or not code_ouv:
+                        st.error("Nom et Code agent obligatoires")
+                    else:
+                        try:
+                            _total_ouv = o_espece + o_flooz + o_tmoney + o_mixx
+                            today_data["ouverture"] = {"Espèces": o_espece, "Flooz": o_flooz, "TMoney": o_tmoney, "Mixx": o_mixx}
+                            today_data["ouverture_par"] = user_ouv
+                            today_data["ouverture_code"] = code_ouv
+                            today_data["heure_ouverture"] = datetime.now().strftime("%H:%M:%S")
+                            add_log_caisse(today_data, "OUVERTURE", user_ouv, _total_ouv)
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.session_state["msg_ouverture"] = f"Caisse ouverte par {user_ouv} ({code_ouv}) - {_total_ouv} F"
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Erreur ouverture : {e}")
     with tabs[1]:
         st.markdown("**Sortie**")
         with st.form("depense"):
@@ -3014,12 +2559,12 @@ elif menu == "Comptabilite Centrale":
                 if not user_dep or not code_dep or not note:
                     st.error("Nom + Code agent + justification obligatoires")
                 else:
-                    today_data.setdefault("depenses", []).append({"heure": datetime.now().strftime("%H:%M:%S"), "qui" : user_dep, "code" : code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
+                    today_data.setdefault("depenses", []).append({"heure": datetime.now().strftime("%H:%M:%S"), "qui": user_dep, "code": code_dep, "montant": montant, "methode": methode, "motif": motif, "note": note})
                     add_log_caisse(today_data, "DEPENSE", user_dep, montant, methode, f"{motif} - {note} - Code: {code_dep}")
                     all_data[today_str] = today_data
                     save_caisse(all_data)
                     st.rerun()
-  # --- 📋 Dépenses du jour - Modifier / Annuler ---
+        # --- 📋 Dépenses du jour - Modifier / Annuler ---
         st.divider()
         st.markdown("**📋 Dépenses du jour - Corriger si erreur**")
         deps = today_data.get("depenses", [])
@@ -3067,8 +2612,6 @@ elif menu == "Comptabilite Centrale":
                                 save_caisse(all_data)
                                 st.warning("Dépense annulée - gardée dans Journal PDG")
                                 st.rerun()
-
-
         st.markdown("### Vente Manuelle - Credit")
         tab_vente, tab_credit, tab_rappel = st.tabs(["Nouvelle Vente", "Credits en cours", "Rappel Semaine"])
         with tab_vente:
@@ -3107,12 +2650,10 @@ elif menu == "Comptabilite Centrale":
                     st.error("❌ Nom ou Code incorrect. Tu ne peux pas utiliser le nom d'un autre agent.")
             else:
                 st.info("Saisis ton Nom et ton Code Agent pour deverrouiller la vente.")
-
             if "numero_facture" not in st.session_state:
                 st.session_state["numero_facture"] = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
             numero_facture = st.text_input("N Facture * (auto)", value=st.session_state["numero_facture"], disabled=True)
             date_vente = st.date_input("Date de vente", key="date_vente_credit")
-
             st.divider()
             st.markdown("**Produits - Prix modifiable**")
             produits_list = st.session_state.get("stock", [])
@@ -3129,7 +2670,6 @@ elif menu == "Comptabilite Centrale":
                     if p.get("Produit") == prod_choisi:
                         prix_defaut = int(p.get("Prix Unitaire", 0) or 0)
 
-            # --- PRIX / QTE / PANIER : DEHORS DU IF / ELSE, ALIGNE AVEC "if not noms_produits" ---
             if "panier_vente" not in st.session_state:
                 st.session_state.panier_vente = []
             c_prix, c_qte = st.columns([2, 1])
@@ -3145,291 +2685,277 @@ elif menu == "Comptabilite Centrale":
                 if st.button("Vider panier", key="vider_panier"):
                     st.session_state.panier_vente = []
                     st.rerun()
-                total = sum([x["sous_total"] for x in st.session_state.panier_vente])
-                st.markdown(f"**TOTAL : {total} FCFA**")
-                avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, value=0, key="avance_credit")
-                restant = total - avance
-                st.markdown(f"**AVANCE: {avance} FCFA | RESTANT: {restant} FCFA**")
-                if st.button("Valider Vente + Facture PDF", type="primary", key="valider_vente"):
-                    numero_facture = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-                    st.session_state["numero_facture"] = numero_facture
-
-                    if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
-                        st.error("Nom, Telephone et Vendeur obligatoires")
-                    else:
-                        statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
-                        
-                        vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)),"livraison_fcfa": 0, "zone": "", "statut": statut}
-                        vente_pdf = {"numero_facture": numero_facture, "date_vente": str(date_vente), "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut} 
-                        try:
-                            vente_created = supa_insert("ventes", vente_data)
-                            # On recupere l'id uuid de la vente qu'on vient de creer
-                            vente_id = None
-                            if isinstance(vente_created, list) and len(vente_created) > 0:
-                                vente_id = vente_created[0].get("id")
-                            elif isinstance(vente_created, dict):
-                                vente_id = vente_created.get("id")
-                            if not vente_id:
-                                st.error("❌ Vente NON sauvée dans Supabase. Regarde l'erreur rouge juste au-dessus, elle dit quelle colonne pose problème.")
-                                st.stop()
-
-                            if vente_id:
-                                for it in st.session_state.panier_vente:
-                                    qte_v = int(float(it.get("Qte", it.get("quantite", it.get("Quantite", it.get("Quantite", 1)))) or 1))
-                                    prix_v = float(it.get("Prix", it.get("prix", it.get("prix_unitaire", it.get("prix_unitaire_fcfa", it.get("Prix_unitaire", 0))))) or 0)
-                                    total_v = int(float(it.get("sous_total", it.get("SousTotal", prix_v * qte_v)) or (prix_v * qte_v)))
-                                    try:
-                                        supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot" : it.get("Lot", it.get("lot", it.get("Lo_no", it.get("lot_no", "-")))) or "-"})
-                                    except Exception as e:
-                                        st.warning(f"Item non insere: {e}")
-                            st.success(f"Vente {numero_facture} enregistree")
-                            vente_pdf.setdefault("type_client", "Particulier")
-                            vente_pdf.setdefault("telephone", "")
-                            for _it in st.session_state.panier_vente:
-                                _it.setdefault("prix_unitaire_fcfa", _it.get("prix_unitaire", 0))
-                                _it.setdefault("produit_nom", _it.get("Produit", _it.get("produit", "")))
-                                _it.setdefault("quantite", _it.get("Qte", _it.get("quantite", 1)))
-                                _it.setdefault("sous_total", _it.get("Total", _it.get("sous_total", 0)))
-                            pdf_bytes = generer_facture_pdf_apgiv(vente_pdf, st.session_state.panier_vente)
-                            st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
-                            msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
-                            wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
-                            st.link_button("Envoyer Facture sur WhatsApp", wa_link)
-                            import time
-                            nouveau_numero = f"APGIV-{datetime.now().strftime('%Y%m%d%H%M%S')}"
-                            st.session_state["num_facture_credit"] = nouveau_numero
-                            st.session_state.panier_vente = []
-                        except Exception as e:
-                            if "409" in str(e) or "Conflit" in str(e) or "duplicate" in str(e).lower():
-                                st.warning("Ce numero de facture existe deja. Change le numero.")
+            total = sum([x["sous_total"] for x in st.session_state.panier_vente])
+            st.markdown(f"**TOTAL : {total} FCFA**")
+            avance = st.number_input("Combien le client avance ? (Avance)", min_value=0, value=0, key="avance_credit")
+            restant = total - avance
+            st.markdown(f"**AVANCE: {avance} FCFA | RESTANT: {restant} FCFA**")
+            if st.button("Valider Vente + Facture PDF", type="primary", key="valider_vente"):
+                numero_facture = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+                st.session_state["numero_facture"] = numero_facture
+                if not nom_client or not tel_client or not vendeur_v or not vendeur_valide:
+                    st.error("Nom, Telephone et Vendeur obligatoires")
+                else:
+                    statut = "Paye" if restant == 0 else ("Partiel" if avance > 0 else "Credit")
+                    vente_data = {"numero_facture": numero_facture, "date_vente": str(date_vente), "type_client": type_client, "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": int(float(total)), "avance_fcfa": int(float(avance)), "restant_fcfa": int(float(restant)), "livraison_fcfa": 0, "zone": "", "statut": statut}
+                    vente_pdf = {"numero_facture": numero_facture, "date_vente": str(date_vente), "nom_client": nom_client, "telephone_client": tel_client, "vendeur": vendeur_v, "total_fcfa": total, "avance_fcfa": avance, "restant_fcfa": restant, "statut": statut}
+                    try:
+                        vente_created = supa_insert("ventes", vente_data)
+                        # On recupere l'id uuid de la vente qu'on vient de creer
+                        vente_id = None
+                        if isinstance(vente_created, list) and len(vente_created) > 0:
+                            vente_id = vente_created[0].get("id")
+                        elif isinstance(vente_created, dict):
+                            vente_id = vente_created.get("id")
+                        if not vente_id:
+                            st.error("❌ Vente NON sauvée dans Supabase. Regarde l'erreur rouge juste au-dessus, elle dit quelle colonne pose problème.")
+                            st.stop()
+                        if vente_id:
+                            for it in st.session_state.panier_vente:
+                                qte_v = int(float(it.get("Qte", it.get("quantite", it.get("Quantite", it.get("Quantite", 1)))) or 1))
+                                prix_v = float(it.get("Prix", it.get("prix", it.get("prix_unitaire", it.get("prix_unitaire_fcfa", it.get("Prix_unitaire", 0))))) or 0)
+                                total_v = int(float(it.get("sous_total", it.get("SousTotal", prix_v * qte_v)) or (prix_v * qte_v)))
+                                try:
+                                    supa_insert("ventes_items", {"vente_id": vente_id, "produit_nom": it.get("Produit", it.get("produit_nom", it.get("Nom", ""))), "prix_unitaire_fcfa": int(float(prix_v)), "quantite": int(float(qte_v)), "sous_total": int(float(total_v)), "lot": it.get("Lot", it.get("lot", it.get("Lo_no", it.get("lot_no", "-")))) or "-"})
+                                except Exception as e:
+                                    st.warning(f"Item non insere: {e}")
+                        st.success(f"Vente {numero_facture} enregistree")
+                        vente_pdf.setdefault("type_client", "Particulier")
+                        vente_pdf.setdefault("telephone", "")
+                        for _it in st.session_state.panier_vente:
+                            _it.setdefault("prix_unitaire_fcfa", _it.get("prix_unitaire", 0))
+                            _it.setdefault("produit_nom", _it.get("Produit", _it.get("produit", "")))
+                            _it.setdefault("quantite", _it.get("Qte", _it.get("quantite", 1)))
+                            _it.setdefault("sous_total", _it.get("Total", _it.get("sous_total", 0)))
+                        pdf_bytes = generer_facture_pdf_apgiv(vente_pdf, st.session_state.panier_vente)
+                        st.download_button("Telecharger Facture PDF", data=pdf_bytes, file_name=f"Facture_{numero_facture}.pdf", key="dl_facture")
+                        msg = f"Bonjour {nom_client}, voici votre facture {numero_facture} - Total {total} FCFA, Avance {avance} FCFA, Restant {restant} FCFA. Merci APGIV."
+                        wa_link = f"https://wa.me/{tel_client}?text={urllib.parse.quote(msg)}"
+                        st.link_button("Envoyer Facture sur WhatsApp", wa_link)
+                        import time
+                        nouveau_numero = f"APGIV-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+                        st.session_state["num_facture_credit"] = nouveau_numero
+                        st.session_state.panier_vente = []
+                    except Exception as e:
+                        if "409" in str(e) or "Conflit" in str(e) or "duplicate" in str(e).lower():
+                            st.warning("Ce numero de facture existe deja. Change le numero.")
+                        else:
+                            st.error(f"ERREUR REELLE : {e}")
+                            st.code(str(e))
+            st.divider()
+        with tab_credit:
+            st.subheader("💳 Ventes à crédit en cours - à solder")
+            st.caption("Tant que Restant > 0, la facture reste ici. Dès que Restant = 0, elle quitte ce tableau et rejoint les Payées dans Historique.")
+            try:
+                _rows_c = supa_get("ventes") or []
+                _credits = []
+                for _vc in _rows_c:
+                    _total_c = float(_vc.get("total_fcfa", _vc.get("total", _vc.get("montant_total", 0))) or 0)
+                    _avance_c = float(_vc.get("avance_fcfa", _vc.get("avance", _vc.get("montant_avance", 0))) or 0)
+                    _restant_c = _vc.get("restant_fcfa", _vc.get("restant", _vc.get("montant_restant", None)))
+                    if _restant_c is None:
+                        _restant_c = _total_c - _avance_c
+                    _restant_c = float(_restant_c or 0)
+                    _type_c = str(_vc.get("type_client", "")).lower()
+                    _statut_c = str(_vc.get("statut", "")).lower()
+                    _est_credit_c = (_restant_c > 0) or ("credit" in _type_c) or ("crédit" in _type_c) or (_statut_c == "partiel") or (_statut_c == "credit") or (_statut_c == "crédit") or (_total_c > 0 and _avance_c < _total_c)
+                    if _est_credit_c and _statut_c != "annulee" and _statut_c != "annulée":
+                        _credits.append({"Code": _vc.get("numero_facture", ""), "Client": _vc.get("nom_client", ""), "Téléphone": _vc.get("telephone_client", _vc.get("telephone", "")), "Date": _vc.get("date_vente", ""), "Total": int(_total_c), "Avance": int(_avance_c), "Restant à payer": int(_restant_c), "id": _vc.get("id")})
+                if not _credits:
+                    st.success("✅ Aucun crédit en cours. Toutes les factures sont soldées.")
+                else:
+                    st.dataframe(_credits, width="stretch", hide_index=True)
+                    st.write(f"**Total à récupérer : {sum(c['Restant à payer'] for c in _credits)} F CFA | {len(_credits)} crédit(s) en cours**")
+                    for _cr in _credits:
+                        c1, c2, c3 = st.columns([3, 1, 1])
+                        with c1:
+                            st.write(f"**{_cr['Client']}** - {_cr['Code']} - Reste : {_cr['Restant à payer']} F")
+                        with c2:
+                            _montant_enc = st.number_input("Encaisser", min_value=0, max_value=_cr['Restant à payer'], value=_cr['Restant à payer'], key=f"enc_{_cr['id']}")
+                        with c3:
+                            if st.button("💰 Solder / Encaisser", key=f"solder_{_cr['id']}"):
+                                _nouvelle_avance = _cr['Avance'] + int(_montant_enc)
+                                _nouveau_restant = _cr['Total'] - _nouvelle_avance
+                                if _nouveau_restant < 0:
+                                    _nouveau_restant = 0
+                                    _nouvelle_avance = _cr['Total']
+                                try:
+                                    _nouveau_statut = "Payee" if _nouveau_restant == 0 else "Partiel"
+                                    supa_update("ventes", "id", _cr['id'], {"avance_fcfa": _nouvelle_avance, "restant_fcfa": _nouveau_restant, "statut": _nouveau_statut})
+                                except Exception as _e2:
+                                    st.error(f"Erreur mise à jour : {_e2}")
+                                if _nouveau_restant == 0:
+                                    st.success(f"✅ {_cr['Client']} soldé ! La facture {_cr['Code']} rejoint les Payées.")
+                                else:
+                                    st.success(f"✅ {int(_montant_enc)} F encaissé. Il reste {_nouveau_restant} F pour {_cr['Client']}.")
+                                st.rerun()
+            except Exception as e:
+                st.error(f"Erreur crédits : {e}")
+            except Exception as _e:
+                st.warning(f"Impossible de charger les crédits : {_e}")
+            # --- ✏️ Corriger UN crédit - Choisir dans la liste ---
+            st.divider()
+            st.markdown("**✏️ Corriger / ❌ Annuler un crédit**")
+            try:
+                rows_c2 = supa_get("ventes")
+                _credits2 = [r for r in rows_c2 if (r.get("statut") or "") not in ("Payee", "annulee", "annulé") and float(r.get("restant_fcfa", 0) or 0) > 0]
+                if not _credits2:
+                    st.caption("Aucun crédit à corriger.")
+                else:
+                    # CORRECTION BUG : nom_client, pas client_nom
+                    _choix = {f"{r.get('nom_client','?')} - {r.get('numero_facture','?')} - Reste {float(r.get('restant_fcfa',0) or 0):,.0f} F": r for r in _credits2}
+                    _label_choisi = st.selectbox("Choisir le crédit à corriger *", list(_choix.keys()))
+                    _cr2 = _choix[_label_choisi]
+                    st.caption(f"Client : {_cr2.get('nom_client')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
+                    with st.form("corriger_credit_unique"):
+                        qui_corr_cr2 = st.text_input("Qui corrige ? *", placeholder="Ex: Diane")
+                        code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001")
+                        new_avance_cr2 = st.number_input("Avance corrigée", min_value=0, value=int(float(_cr2.get('avance_fcfa',0) or 0)), step=500)
+                        new_total_cr2 = st.number_input("Total corrigé", min_value=0, value=int(float(_cr2.get('total_fcfa',0) or 0)), step=500)
+                        b_mod2, b_ann2 = st.columns(2)
+                        btn_mod2 = b_mod2.form_submit_button("✏️ Modifier Crédit", width="stretch")
+                        btn_ann2 = b_ann2.form_submit_button("❌ Annuler Vente", width="stretch")
+                        if btn_mod2:
+                            if not qui_corr_cr2 or not code_corr_cr2:
+                                st.error("Nom + Code agent obligatoires")
                             else:
-                                st.error(f"ERREUR REELLE : {e}")
-                                st.code(str(e))
-                st.divider()
-            with tab_credit:
-                st.subheader("💳 Ventes à crédit en cours - à solder")
-                st.caption("Tant que Restant > 0, la facture reste ici. Dès que Restant = 0, elle quitte ce tableau et rejoint les Payées dans Historique.")
-                try:
-                    _rows_c = supa_get("ventes") or []
-                    _credits = []
-                    for _vc in _rows_c:
-                        _total_c = float(_vc.get("total_fcfa", _vc.get("total", _vc.get("montant_total", 0))) or 0)
-                        _avance_c = float(_vc.get("avance_fcfa", _vc.get("avance", _vc.get("montant_avance", 0))) or 0)
-                        _restant_c = _vc.get("restant_fcfa", _vc.get("restant", _vc.get("montant_restant", None)))
-                        if _restant_c is None:
-                            _restant_c = _total_c - _avance_c
-                        _restant_c = float(_restant_c or 0)
-                        _type_c = str(_vc.get("type_client", "")).lower()
-                        _statut_c = str(_vc.get("statut", "")).lower()
-                        _est_credit_c = (_restant_c > 0) or ("credit" in _type_c) or ("crédit" in _type_c) or (_statut_c == "partiel") or (_statut_c == "credit") or (_statut_c == "crédit") or (_total_c > 0 and _avance_c < _total_c)
-                        if _est_credit_c and _statut_c != "annulee" and _statut_c != "annulée":
-                            _credits.append({"Code": _vc.get("numero_facture", ""), "Client": _vc.get("nom_client", ""), "Téléphone": _vc.get("telephone_client", _vc.get("telephone", "")), "Date": _vc.get("date_vente", ""), "Total": int(_total_c), "Avance": int(_avance_c), "Restant à payer": int(_restant_c), "id": _vc.get("id")})
-                    if not _credits:
-                        st.success("✅ Aucun crédit en cours. Toutes les factures sont soldées.")
-                    else:
-                        st.dataframe(_credits, width="stretch", hide_index=True)
-                        st.write(f"**Total à récupérer : {sum(c['Restant à payer'] for c in _credits)} F CFA | {len(_credits)} crédit(s) en cours**")
-                        for _cr in _credits:
-                            c1, c2, c3 = st.columns([3, 1, 1])
-                            with c1:
-                                st.write(f"**{_cr['Client']}** - {_cr['Code']} - Reste : {_cr['Restant à payer']} F")
-                            with c2:
-                                _montant_enc = st.number_input("Encaisser", min_value=0, max_value=_cr['Restant à payer'], value=_cr['Restant à payer'], key=f"enc_{_cr['id']}")
-                            with c3:
-                                if st.button("💰 Solder / Encaisser", key=f"solder_{_cr['id']}"):
-                                    _nouvelle_avance = _cr['Avance'] + int(_montant_enc)
-                                    _nouveau_restant = _cr['Total'] - _nouvelle_avance
-                                    if _nouveau_restant < 0:
-                                        _nouveau_restant = 0
-                                        _nouvelle_avance = _cr['Total']
-                                    try:
-                                        _nouveau_statut = "Payee" if _nouveau_restant == 0 else "Partiel"
-                                        supa_update("ventes", "id", _cr['id'], {"avance_fcfa": _nouvelle_avance, "restant_fcfa": _nouveau_restant, "statut": _nouveau_statut})
-                                    except Exception as _e2:
-                                        st.error(f"Erreur mise à jour : {_e2}")
-                                    if _nouveau_restant == 0:
-                                        st.success(f"✅ {_cr['Client']} soldé ! La facture {_cr['Code']} rejoint les Payées.")
-                                    else:
-                                        st.success(f"✅ {int(_montant_enc)} F encaissé. Il reste {_nouveau_restant} F pour {_cr['Client']}.")
-                                    st.rerun()
-                except Exception as _e:
-                    st.warning(f"Impossible de charger les crédits : {_e}")
-                # --- ✏️ Corriger UN crédit - Choisir dans la liste ---
-                st.divider()
-                st.markdown("**✏️ Corriger / ❌ Annuler un crédit**")
-                try:
-                    rows_c2 = supa_get("ventes")
-                    _credits2 = [r for r in rows_c2 if (r.get("statut") or "") not in ("Payee", "annulee", "annulé") and float(r.get("restant_fcfa", 0) or 0) > 0]
-                    if not _credits2:
-                        st.caption("Aucun crédit à corriger.")
-                    else:
-                        _choix = {f"{r.get('client_nom','?')} - {r.get('numero_facture','?')} - Reste {float(r.get('restant_fcfa',0) or 0):,.0f} F": r for r in _credits2}
-                        _label_choisi = st.selectbox("Choisir le crédit à corriger *", list(_choix.keys()))
-                        _cr2 = _choix[_label_choisi]
-                        st.caption(f"Client : {_cr2.get('client_nom')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
-                        with st.form("corriger_credit_unique"):
-                            qui_corr_cr2 = st.text_input("Qui corrige ? *", placeholder="Ex: Diane")
-                            code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001")
-                            new_avance_cr2 = st.number_input("Avance corrigée", min_value=0, value=int(float(_cr2.get('avance_fcfa',0) or 0)), step=500)
-                            new_total_cr2 = st.number_input("Total corrigé", min_value=0, value=int(float(_cr2.get('total_fcfa',0) or 0)), step=500)
-                            b_mod2, b_ann2 = st.columns(2)
-                            btn_mod2 = b_mod2.form_submit_button("✏️ Modifier Crédit", width="stretch")
-                            btn_ann2 = b_ann2.form_submit_button("❌ Annuler Vente", width="stretch")
-                            if btn_mod2:
-                                if not qui_corr_cr2 or not code_corr_cr2:
-                                    st.error("Nom + Code agent obligatoires")
-                                else:
-                                    new_restant2 = max(0, int(new_total_cr2) - int(new_avance_cr2))
-                                    new_statut2 = "Payee" if new_restant2 == 0 else "Partiel"
-                                    supa_update("ventes", "id", _cr2['id'], {"avance_fcfa": int(new_avance_cr2), "restant_fcfa": int(new_restant2), "total_fcfa": int(new_total_cr2), "statut": new_statut2})
-                                    st.success(f"Crédit modifié par {qui_corr_cr2} - Code {code_corr_cr2} - Nouveau Restant : {new_restant2:,} F")
-                                    st.rerun()
-                            if btn_ann2:
-                                if not qui_corr_cr2 or not code_corr_cr2:
-                                    st.error("Nom + Code agent obligatoires")
-                                else:
-                                    supa_update("ventes", "id", _cr2['id'], {"statut": "annulee", "restant_fcfa": 0})
-                                    st.warning(f"Vente {_cr2.get('numero_facture')} annulée par {qui_corr_cr2} - Code {code_corr_cr2}")
-                                    st.rerun()
-                except Exception as _e2:
-                    st.warning(f"Impossible de charger correction crédits : {_e2}")             
-                                
-            with tab_rappel:
-                st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
-                st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
-                nom_r = st.text_input("Nom client pour rappel", key="rappel_nom")
-                rest_r = st.number_input("Restant du client", min_value=0, value=0, key="rappel_rest")
-                num_r = st.text_input("N Facture pour rappel", key="rappel_num")
-                tel_r = st.text_input("Telephone WhatsApp du client", placeholder="228...", key="rappel_tel")
-                if st.button("Generer Message Rappel WhatsApp", key="btn_rappel"):
-                    msg_r = f"Bonjour {nom_r}, c'est APGIV. Petit rappel : il vous reste {rest_r} FCFA a regler pour votre facture {num_r}. Merci de passer regler cette semaine. Service Client : 90 98 11 91 / 99 12 88 18. 🙏"
-                    wa_r = f"https://wa.me/{tel_r}?text={urllib.parse.quote(msg_r)}"
-                    st.code(msg_r)
-                    st.link_button("Envoyer Rappel sur WhatsApp", wa_r)
-
+                                new_restant2 = max(0, int(new_total_cr2) - int(new_avance_cr2))
+                                new_statut2 = "Payee" if new_restant2 == 0 else "Partiel"
+                                supa_update("ventes", "id", _cr2['id'], {"avance_fcfa": int(new_avance_cr2), "restant_fcfa": int(new_restant2), "total_fcfa": int(new_total_cr2), "statut": new_statut2})
+                                st.success(f"Crédit modifié par {qui_corr_cr2} - Code {code_corr_cr2} - Nouveau Restant : {new_restant2:,} F")
+                                st.rerun()
+                        if btn_ann2:
+                            if not qui_corr_cr2 or not code_corr_cr2:
+                                st.error("Nom + Code agent obligatoires")
+                            else:
+                                supa_update("ventes", "id", _cr2['id'], {"statut": "annulee", "restant_fcfa": 0})
+                                st.warning(f"Vente {_cr2.get('numero_facture')} annulée par {qui_corr_cr2} - Code {code_corr_cr2}")
+                                st.rerun()
+            except Exception as _e2:
+                st.warning(f"Impossible de charger correction crédits : {_e2}")
+        with tab_rappel:
+            st.markdown("**Rappel Hebdomadaire - 1 fois par semaine (Lundi)**")
+            st.markdown("Ne pas envoyer plus d'1 fois par semaine pour ne pas harceler.")
+            nom_r = st.text_input("Nom client pour rappel", key="rappel_nom")
+            rest_r = st.number_input("Restant du client", min_value=0, value=0, key="rappel_rest")
+            num_r = st.text_input("N Facture pour rappel", key="rappel_num")
+            tel_r = st.text_input("Telephone WhatsApp du client", placeholder="228...", key="rappel_tel")
+            if st.button("Generer Message Rappel WhatsApp", key="btn_rappel"):
+                msg_r = f"Bonjour {nom_r}, c'est APGIV. Petit rappel : il vous reste {rest_r} FCFA a regler pour votre facture {num_r}. Merci de passer regler cette semaine. Service Client : 90 98 11 91 / 99 12 88 18. 🙏"
+                wa_r = f"https://wa.me/{tel_r}?text={urllib.parse.quote(msg_r)}"
+                st.code(msg_r)
+                st.link_button("Envoyer Rappel sur WhatsApp", wa_r)
     with tabs[2]:
-            st.subheader("🔁 Transfert")
-            st.caption("Interne = entre mes caisses, TOTAL ne change pas. Externe = l'argent sort, TOTAL diminue.")
-
-            type_transfert = st.selectbox(
-                "Type de transfert :",
-                ["Interne - Entre mes caisses", "Externe - L'argent sort"],
-                key="type_transfert"
-            )
-            is_externe = type_transfert.startswith("Externe")
-
-            with st.form("transfert"):
-                c1, c2 = st.columns(2)
-                with c1:
-                    user_t = st.text_input("Nom de l'agent qui transfère *", placeholder="Ex: Diane")
-                    code_t = st.text_input("Code agent *", placeholder="Ex: APG-001")
-                with c2:
-                    numero_t = st.text_input("Numéro qui fait le transfert *", placeholder="Ex: 90 00 00 00")
-                    mont_t = st.number_input("Montant *", min_value=100, step=100)
-
-                c3, c4 = st.columns(2)
-                with c3:
-                    de = st.selectbox("De (caisse qui donne) *", METHODS_CAISSE)
-                with c4:
-                    if not is_externe:
-                        vers = st.selectbox("Vers (caisse qui reçoit) *", [m for m in METHODS_CAISSE if m != de])
-                        beneficiaire_t = ""
-                        motif_t = "Transfert interne"
-                    else:
-                        vers = st.selectbox("Vers *", ["Société", "Hors société"])
-                        beneficiaire_t = st.text_input("Nom du bénéficiaire *", placeholder="Ex: Société APGIV / Fournisseur")
-                        motif_t = st.selectbox("Motif *", ["Paiement", "Solder crédit", "Autre"])
-
-                if st.form_submit_button("✅ Transférer"):
-                    if not user_t or not code_t or not numero_t or (is_externe and not beneficiaire_t):
-                        st.error("Remplis Nom, Code, Numéro et Bénéficiaire.")
-                    elif not is_externe and de == vers:
-                        st.error("De et Vers doivent être différents.")
-                    else:
-                        now = datetime.now()
-                        today_data["transferts"].append({
-                            "date": now.strftime("%d/%m/%Y"),
-                            "heure": now.strftime("%H:%M:%S"),
-                            "type": "Interne" if not is_externe else "Externe",
-                            "qui": user_t,
-                            "code": code_t,
-                            "numero": numero_t,
-                            "de": de,
-                            "vers": vers,
-                            "beneficiaire": beneficiaire_t,
-                            "motif": motif_t,
-                            "montant": mont_t,
-                        })
-                        add_log_caisse(today_data, "TRANSFERT", user_t, mont_t, f"{de}->{vers} ({motif_t})", "")
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        st.success(f"{mont_t:,}F {de} -> {vers} ({motif_t})")
-                        st.rerun()
-            # --- 🔄 Transferts du jour - Modifier / Annuler en cas d'erreur ---
-            st.divider()
-            st.markdown("**🔄 Transferts du jour - Corriger si erreur**")
-            trs = today_data.get("transferts", [])
-            if not trs:
-                st.caption("Aucun transfert aujourd'hui.")
-            else:
-                for idx_t, t in enumerate(trs):
-                    if t.get("annule"):
-                        st.caption(f"❌ ANNULÉ - {t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}")
-                        continue
-                    with st.expander(f"{t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}"):
-                        st.caption(f"Type : {t.get('type','')} | Numéro : {t.get('numero','')} | Bénéficiaire : {t.get('beneficiaire','')}")
-                        with st.form(f"corriger_tr_{idx_t}"):
-                            c1, c2 = st.columns(2)
-                            code_corr_tr = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_tr_{idx_t}")
-                            new_mont_tr = c1.number_input("Montant corrigé", 100, step=100, value=int(t.get("montant", 0)), key=f"mont_tr_{idx_t}")
-                            new_motif_tr = c2.text_input("Motif corrigé", value=t.get("motif", ""), key=f"motif_tr_{idx_t}")
-                            b1, b2 = st.columns(2)
-                            btn_mod_tr = b1.form_submit_button("✏️ Modifier", width="stretch")
-                            btn_ann_tr = b2.form_submit_button("❌ Annuler Transfert", width="stretch")
-                            if btn_mod_tr:
-                                if not code_corr_tr:
-                                    st.error("Code agent obligatoire")
-                                else:
-                                    ancien_tr = int(t.get("montant", 0))
-                                    t["montant"] = new_mont_tr
-                                    t["motif"] = new_motif_tr
-                                    t["code"] = code_corr_tr
-                                    add_log_caisse(today_data, "MODIFICATION TRANSFERT", t.get("qui",""), new_mont_tr, f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Ancien: {ancien_tr:,} -> Nouveau: {new_mont_tr:,} - {t.get('motif','')}")
-                                    all_data[today_str] = today_data
-                                    save_caisse(all_data)
-                                    st.success("Transfert modifié - tracé dans Journal PDG")
-                                    st.rerun()
-                            if btn_ann_tr:
-                                if not code_corr_tr:
-                                    st.error("Code agent obligatoire")
-                                else:
-                                    t["annule"] = True
-                                    add_log_caisse(today_data, "ANNULATION TRANSFERT", t.get("qui",""), int(t.get("montant",0)), f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Transfert annulé - {t.get('motif','')} - Bénéficiaire: {t.get('beneficiaire','')}")
-                                    all_data[today_str] = today_data
-                                    save_caisse(all_data)
-                                    st.warning("Transfert annulé - gardé dans Journal PDG")
-                                    st.rerun()
-
-            
-            st.divider()
-            st.subheader("📋 Transferts effectués aujourd'hui")
-            if today_data.get("transferts"):
-                import pandas as pd
-                df_t = pd.DataFrame(today_data["transferts"])
-                # Compat anciens transferts sans nouveaux champs
-                for col in ["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]:
-                    if col not in df_t.columns:
-                        df_t[col] = ""
-                df_t = df_t[["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]]
-                df_t.columns = ["Date","Heure","Type","Qui","Code","Numéro","De","Vers","Bénéficiaire","Motif","Montant"]
-                st.dataframe(df_t, width="stretch", hide_index=True)
-                st.caption(f"Total transféré aujourd'hui : {sum([t.get('montant',0) for t in today_data['transferts']]):,} F")
-            else:
-                st.info("Aucun transfert aujourd'hui.")
-
-
+        st.subheader("🔁 Transfert")
+        st.caption("Interne = entre mes caisses, TOTAL ne change pas. Externe = l'argent sort, TOTAL diminue.")
+        type_transfert = st.selectbox(
+            "Type de transfert :",
+            ["Interne - Entre mes caisses", "Externe - L'argent sort"],
+            key="type_transfert"
+        )
+        is_externe = type_transfert.startswith("Externe")
+        with st.form("transfert"):
+            c1, c2 = st.columns(2)
+            with c1:
+                user_t = st.text_input("Nom de l'agent qui transfère *", placeholder="Ex: Diane")
+                code_t = st.text_input("Code agent *", placeholder="Ex: APG-001")
+            with c2:
+                numero_t = st.text_input("Numéro qui fait le transfert *", placeholder="Ex: 90 00 00 00")
+                mont_t = st.number_input("Montant *", min_value=100, step=100)
+            c3, c4 = st.columns(2)
+            with c3:
+                de = st.selectbox("De (caisse qui donne) *", METHODS_CAISSE)
+            with c4:
+                if not is_externe:
+                    vers = st.selectbox("Vers (caisse qui reçoit) *", [m for m in METHODS_CAISSE if m != de])
+                    beneficiaire_t = ""
+                    motif_t = "Transfert interne"
+                else:
+                    vers = st.selectbox("Vers *", ["Société", "Hors société"])
+                    beneficiaire_t = st.text_input("Nom du bénéficiaire *", placeholder="Ex: Société APGIV / Fournisseur")
+                    motif_t = st.selectbox("Motif *", ["Paiement", "Solder crédit", "Autre"])
+            if st.form_submit_button("✅ Transférer"):
+                if not user_t or not code_t or not numero_t or (is_externe and not beneficiaire_t):
+                    st.error("Remplis Nom, Code, Numéro et Bénéficiaire.")
+                elif not is_externe and de == vers:
+                    st.error("De et Vers doivent être différents.")
+                else:
+                    now = datetime.now()
+                    today_data["transferts"].append({
+                        "date": now.strftime("%d/%m/%Y"), "heure": now.strftime("%H:%M:%S"),
+                        "type": "Interne" if not is_externe else "Externe",
+                        "qui": user_t, "code": code_t, "numero": numero_t,
+                        "de": de, "vers": vers, "beneficiaire": beneficiaire_t, "motif": motif_t, "montant": mont_t,
+                    })
+                    add_log_caisse(today_data, "TRANSFERT", user_t, mont_t, f"{de}->{vers} ({motif_t})", "")
+                    all_data[today_str] = today_data
+                    save_caisse(all_data)
+                    st.success(f"{mont_t:,}F {de} -> {vers} ({motif_t})")
+                    st.rerun()
+    # --- 🔄 Transferts du jour - Modifier / Annuler en cas d'erreur ---
+    st.divider()
+    st.markdown("**🔄 Transferts du jour - Corriger si erreur**")
+    trs = today_data.get("transferts", [])
+    if not trs:
+        st.caption("Aucun transfert aujourd'hui.")
+    else:
+        for idx_t, t in enumerate(trs):
+            if t.get("annule"):
+                st.caption(f"❌ ANNULÉ - {t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}")
+                continue
+            with st.expander(f"{t.get('heure','')} | {t.get('qui','')} - Code {t.get('code','-')} | {t.get('montant',0):,} F - {t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')}"):
+                st.caption(f"Type : {t.get('type','')} | Numéro : {t.get('numero','')} | Bénéficiaire : {t.get('beneficiaire','')}")
+                with st.form(f"corriger_tr_{idx_t}"):
+                    c1, c2 = st.columns(2)
+                    code_corr_tr = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_tr_{idx_t}")
+                    new_mont_tr = c1.number_input("Montant corrigé", 100, step=100, value=int(t.get("montant", 0)), key=f"mont_tr_{idx_t}")
+                    new_motif_tr = c2.text_input("Motif corrigé", value=t.get("motif", ""), key=f"motif_tr_{idx_t}")
+                    b1, b2 = st.columns(2)
+                    btn_mod_tr = b1.form_submit_button("✏️ Modifier", width="stretch")
+                    btn_ann_tr = b2.form_submit_button("❌ Annuler Transfert", width="stretch")
+                    if btn_mod_tr:
+                        if not code_corr_tr:
+                            st.error("Code agent obligatoire")
+                        else:
+                            ancien_tr = int(t.get("montant", 0))
+                            t["montant"] = new_mont_tr
+                            t["motif"] = new_motif_tr
+                            t["code"] = code_corr_tr
+                            add_log_caisse(today_data, "MODIFICATION TRANSFERT", t.get("qui",""), new_mont_tr, f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Ancien: {ancien_tr:,} -> Nouveau: {new_mont_tr:,} - {t.get('motif','')}")
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.success("Transfert modifié - tracé dans Journal PDG")
+                            st.rerun()
+                    if btn_ann_tr:
+                        if not code_corr_tr:
+                            st.error("Code agent obligatoire")
+                        else:
+                            t["annule"] = True
+                            add_log_caisse(today_data, "ANNULATION TRANSFERT", t.get("qui",""), int(t.get("montant",0)), f"{t.get('de','')}->{t.get('vers','')}", f"Code: {code_corr_tr} - Transfert annulé - {t.get('motif','')} - Bénéficiaire: {t.get('beneficiaire','')}")
+                            all_data[today_str] = today_data
+                            save_caisse(all_data)
+                            st.warning("Transfert annulé - gardé dans Journal PDG")
+                            st.rerun()
+    st.divider()
+    st.subheader("📋 Transferts effectués aujourd'hui")
+    if today_data.get("transferts"):
+        import pandas as pd
+        df_t = pd.DataFrame(today_data["transferts"])
+        # Compat anciens transferts sans nouveaux champs
+        for col in ["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]:
+            if col not in df_t.columns:
+                df_t[col] = ""
+        df_t = df_t[["date","heure","type","qui","code","numero","de","vers","beneficiaire","motif","montant"]]
+        df_t.columns = ["Date","Heure","Type","Qui","Code","Numéro","De","Vers","Bénéficiaire","Motif","Montant"]
+        st.dataframe(df_t, width="stretch", hide_index=True)
+        st.caption(f"Total transféré aujourd'hui : {sum([t.get('montant',0) for t in today_data['transferts']]):,} F")
+    else:
+        st.info("Aucun transfert aujourd'hui.")
+    # CORRECTION BUG : un seul with tabs[3], pas deux
     with tabs[3]:
-        if today_data["cloture"]:
+        st.subheader("Clôture")
+        # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
+        if today_data.get("cloture"):
             st.success(f"Clôturé à {today_data['heure_cloture']} par {today_data['cloture_par']}")
             _ec = today_data.get("ecarts", {}) or {}
             _e1, _e2, _e3, _e4 = st.columns(4)
@@ -3438,33 +2964,27 @@ elif menu == "Comptabilite Centrale":
             _e3.metric("📱 Écart TMoney", f"{int(_ec.get('TMoney', 0)):,} F")
             _e4.metric("📱 Écart Mixx", f"{int(_ec.get('Mixx', 0)):,} F")
             st.caption(f"Total écarts : {int(sum(_ec.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
-
-    
-    with tabs[3]:
-            st.subheader("Clôture")
-            # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
-            if today_data.get("cloture"):
-                st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
-                st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
-                user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
-                code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
-                if st.button("Rouvrir la Caisse", width="stretch", key="btn_reouvrir_clot2"):
-                    if not user_re.strip():
-                        st.error("Nom obligatoire")
-                    elif not code_re.strip():
-                        st.error("Code agent obligatoire")
-                    else:
-                        today_data["cloture"] = False
-                        today_data["heure_cloture"] = ""
-                        today_data["cloture_par"] = ""
-                        today_data["comptage_reel"] = {}
-                        today_data["ecarts"] = {}
-                        add_log_caisse(today_data, "ROUVERTURE", user_re, 0)
-                        all_data[today_str] = today_data
-                        save_caisse(all_data)
-                        st.success(f"Caisse reouverte par {user_re} - Tu peux corriger et re-cloturer")
-                        st.rerun()
-            # --- SINON : ON MONTRE QUE CLOTURER ---
+            st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
+            st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
+            user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
+            code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
+            if st.button("Rouvrir la Caisse", width="stretch", key="btn_reouvrir_clot2"):
+                if not user_re.strip():
+                    st.error("Nom obligatoire")
+                elif not code_re.strip():
+                    st.error("Code agent obligatoire")
+                else:
+                    today_data["cloture"] = False
+                    today_data["heure_cloture"] = ""
+                    today_data["cloture_par"] = ""
+                    today_data["comptage_reel"] = {}
+                    today_data["ecarts"] = {}
+                    add_log_caisse(today_data, "ROUVERTURE", user_re, 0)
+                    all_data[today_str] = today_data
+                    save_caisse(all_data)
+                    st.success(f"Caisse reouverte par {user_re} - Tu peux corriger et re-cloturer")
+                    st.rerun()
+        # --- SINON : ON MONTRE QUE CLOTURER ---
             else:
                 with st.form("cloture_form"):
                     user_clot = st.text_input("Qui clôture ? *", placeholder="Diane")
@@ -3497,7 +3017,6 @@ elif menu == "Comptabilite Centrale":
                             st.success(f"Caisse clôturée par {user_clot}")
                             st.balloons()
                             st.rerun()
-
     with tabs[4]:
         if True:
             dates = sorted(all_data.keys(), reverse=True)
@@ -3514,20 +3033,10 @@ elif menu == "Comptabilite Centrale":
             _depenses = d.get('depenses') or []
             _total_dep = sum(float(x.get('montant') or 0) if isinstance(x, dict) else float(x or 0) for x in _depenses)
             k1, k2, k3 = st.columns(3)
-            # FIX : on définit AVANT d'utiliser, sinon NameError
-            _ventes_auto = d.get('ventes_auto') or {}
-            if isinstance(_ventes_auto, dict):
-                _total_auto = sum(float(v or 0) for v in _ventes_auto.values())
-            else:
-                _total_auto = float(_ventes_auto or 0)
-            _manuelles = d.get('ventes_manuelles') or []
-            _total_man = sum(float(v.get('montant') or v.get('Total') or v.get('total_fcfa') or 0) if isinstance(v, dict) else float(v or 0) for v in _manuelles)
-            _depenses = d.get('depenses') or []
-            _total_dep = sum(float(x.get('montant') or 0) if isinstance(x, dict) else float(x or 0) for x in _depenses)
+            # CORRECTION BUG : 2ème calcul identique supprimé, on garde le 1er
             k1.metric("Ventes", f"{_total_auto + _total_man:,.0f} F")
             k2.metric("Dépenses", f"{_total_dep:,.0f} F")
             k3.metric("Opérations", len(d.get('logs', [])))
-            
             st.subheader("📄 Dépenses - Liste Continue")
             _choix_dep = st.selectbox("Période Dépenses", ["Journalière - Ce jour", "Mensuelle - Ce mois", "Annuelle - Cette année"], key="pdf_dep_periode_ops2")
             import datetime as _dt
@@ -3556,28 +3065,25 @@ elif menu == "Comptabilite Centrale":
                 _pdf_dep = generer_pdf_depenses(_liste_dep, titre_periode="LISTE DES DEPENSES", periode_texte=_choix_dep)
                 if _pdf_dep:
                     st.download_button("⬇️ Télécharger le PDF Dépenses", data=_pdf_dep, file_name=f"Depenses_APGIV_{_today}_{_choix_dep}.pdf", mime="application/pdf", key="dl_pdf_dep_ops2")
-
-
-
             if d.get('logs'):
                 st.dataframe(pd.DataFrame(d['logs']), width="stretch")
             hist = []
             for dt in dates[:7]:
                 dd = all_data[dt]
-            _va2 = dd.get("ventes_auto") or {}
-            _v_auto2 = sum(float(v or 0) for v in _va2.values()) if isinstance(_va2, dict) else float(_va2 or 0)
-            _vm2 = dd.get("ventes_manuelles") or []
-            _v_man2 = sum(float(v.get("montant") or v.get("Total") or v.get("total_fcfa") or 0) if isinstance(v, dict) else float(v or 0) for v in _vm2)
-            _dep2 = dd.get("depenses") or []
-            _d_dep2 = sum(float(x.get("montant") or 0) if isinstance(x, dict) else float(x or 0) for x in _dep2)
-            hist.append({"Date": dt, "Ventes": _v_auto2 + _v_man2, "Dépenses": _d_dep2})
+                _va2 = dd.get("ventes_auto") or {}
+                _v_auto2 = sum(float(v or 0) for v in _va2.values()) if isinstance(_va2, dict) else float(_va2 or 0)
+                _vm2 = dd.get("ventes_manuelles") or []
+                _v_man2 = sum(float(v.get("montant") or v.get("Total") or v.get("total_fcfa") or 0) if isinstance(v, dict) else float(v or 0) for v in _vm2)
+                _dep2 = dd.get("depenses") or []
+                _d_dep2 = sum(float(x.get("montant") or 0) if isinstance(x, dict) else float(x or 0) for x in _dep2)
+                hist.append({"Date": dt, "Ventes": _v_auto2 + _v_man2, "Dépenses": _d_dep2})
             pin_view = False
             if hist:
                 st.dataframe(pd.DataFrame(hist), width="stretch")
             else:
                 pin_view = False
-                if pin_view:
-                    st.error("PIN incorrect")
+            if pin_view:
+                st.error("PIN incorrect")
             st.info("PIN PDG actuel — même que Compta Privée")
     with tabs[5]:
         if True:
@@ -3589,7 +3095,7 @@ elif menu == "Comptabilite Centrale":
             with rc3:
                 nom_agent_rapport = st.text_input("Nom de l'agent *", placeholder="Ex: Diane", key="nom_agent_rapport")
                 code_agent_rapport = st.text_input("Code agent *", placeholder="Ex: APG-001", key="code_agent_rapport")
-                auteur_rapport = f"{nom_agent_rapport} - {code_agent_rapport}"
+            auteur_rapport = f"{nom_agent_rapport} - {code_agent_rapport}"
             tel_PDG_input = st.text_input("Numéro WhatsApp du PDG *", value=st.session_state.get("tel_PDG", ""), placeholder="90 12 34 56", key="tel_PDG_input")
             if tel_PDG_input:
                 st.session_state.tel_PDG = tel_PDG_input
@@ -3649,8 +3155,6 @@ elif menu == "Compta Privee":
                     st.rerun()
                 else:
                     st.error("PIN incorrect - Acces refuse")
-
-
     else:
         total_ca = sum(v["Total"] for v in st.session_state.ventes) if st.session_state.ventes else 0
         valeur_stock = sum(s.get("Prix Unitaire", s.get("Prix", 0))*s.get("Stock", 0) for s in st.session_state.stock)
@@ -3661,7 +3165,8 @@ elif menu == "Compta Privee":
         with c2:
             st.markdown(f"<div style='background:white; border-left:6px solid #F97316; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:700; color:#667085'>VALEUR STOCK</p><p style='margin:4px 0 0 0; font-size:26px; font-weight:900; color:{VERT_FONCE}'>{valeur_stock} F</p><p style='margin:4px 0 0 0; font-size:11px; color:#F97316'>● Inventaire auto</p></div>", unsafe_allow_html=True)
         with c3:
-            st.markdown(f"<div style='background:white; border-left:6px solid {OR}; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:7<PASSWORD>; color:#667<PASSWORD>'>BENEFICE (42%)</p><p style='margin:4px <PASSWORD>; font-size:26px; font-weight:9<PASSWORD>; color:{VERT_FONCE}'>{benefice} F</p><p style='margin:4px <PASSWORD>; font-size:11px; color:{OR}'>● Marge nette</p></div>", unsafe_allow_html=True)
+            # CORRECTION : <PASSWORD> -> 700 / #667085 / 4px / 900
+            st.markdown(f"<div style='background:white; border-left:6px solid {OR}; border-radius:14px; padding:16px; box-shadow:0 4px 12px rgba(0,0,0,0.08)'><p style='margin:0; font-size:11px; font-weight:700; color:#667085'>BENEFICE (42%)</p><p style='margin:4px 0 0 0; font-size:26px; font-weight:900; color:{VERT_FONCE}'>{benefice} F</p><p style='margin:4px 0 0 0; font-size:11px; color:{OR}'>● Marge nette</p></div>", unsafe_allow_html=True)
         st.write("")
         if st.session_state.ventes:
             df_v = pd.DataFrame(st.session_state.ventes)
@@ -3688,132 +3193,112 @@ elif menu == "Compta Privee":
             df_inv["Valeur Stock"] = df_inv[prix_col_inv]*df_inv["Stock"] if prix_col_inv else 0
             df_inv["Statut"] = df_inv["Stock"].apply(lambda x: "🔴 ALERTE" if x<20 else "🟢 OK")
             st.dataframe(df_inv[["Produit","Stock","Lot","Peremption","Valeur Stock","Statut"]], width='stretch', hide_index=True)
-            st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">📝 RAPPORT AUTO JOURNALIER - {datetime.now().strftime("%d/%m/%Y")}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">📝 RAPPORT AUTO JOURNALIER -{datetime.now().strftime("%d/%m/%Y")}</div></div>', unsafe_allow_html=True)
             today = datetime.now().strftime("%d/%m/%Y")
             ventes_jour = [v for v in st.session_state.ventes if today in v["Date"]]
             ca_jour = sum(v["Total"] for v in ventes_jour)
-            st.markdown(f"""
-            <div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:18px'>
-                <p style='margin:0; font-weight:900; color:{VERT_FONCE}'>Rapport du {today}</p>
-                <p style='margin:6px 0 0 0; font-size:13px'>• Nombre de ventes aujourd'hui : <b>{len(ventes_jour)}</b><br>
-                - Chiffre d'affaires du jour : <b>{ca_jour} F CFA</b><br>
-                - Benefice jour (42%) : <b>{int(ca_jour*0.42)} F</b><br>
-                - Produits les plus vendus : <b>{', '.join(bilan_produit.index[:2]) if len(bilan_produit)>0 else 'Aucun'}</b><br>
-                - Top vendeur du jour : <b>{bilan_agent.index[0] if len(bilan_agent)>0 else 'Aucun'}</b><br>
-                - Stock critique (&lt;20) : <b>{len([s for s in st.session_state.stock if s.get("Stock", 0)<20])} lots</b></p>
-            </div>
-            """, unsafe_allow_html=True)
+            st.markdown(f""" <div style='background:white; border:2px solid {VERT}; border-radius:14px; padding:18px'> <p style='margin:0; font-weight:900; color:{VERT_FONCE}'>Rapport du {today}</p> <p style='margin:6px 0 0 0; font-size:13px'>• Nombre de ventes aujourd'hui : <b>{len(ventes_jour)}</b><br> - Chiffre d'affaires du jour : <b>{ca_jour} F CFA</b><br> - Benefice jour (42%) : <b>{int(ca_jour*0.42)} F</b><br> - Produits les plus vendus : <b>{', '.join(bilan_produit.index[:2]) if len(bilan_produit)>0 else 'Aucun'}</b><br> - Top vendeur du jour : <b>{bilan_agent.index[0] if len(bilan_agent)>0 else 'Aucun'}</b><br> - Stock critique (&lt;20) : <b>{len([s for s in st.session_state.stock if s.get("Stock", 0)<20])} lots</b></p> </div> """, unsafe_allow_html=True)
             st.write("")
-            st.dataframe(pd.DataFrame(ventes_jour) if ventes_jour else pd.DataFrame([{"Info":"Aucune vente aujourd'hui"}]), width='stretch', hide_index=True)
+            st.dataframe(pd.DataFrame(ventes_jour) if ventes_jour else pd.DataFrame([{"Info": "Aucune vente aujourd'hui"}]), width='stretch', hide_index=True)
             if ventes_jour:
                 csv = pd.DataFrame(ventes_jour).to_csv(index=False).encode('utf-8')
                 st.download_button("📥 Télécharger Rapport Journalier CSV", data=csv, file_name=f"Rapport_{today.replace('/','-')}.csv", mime="text/csv", width='stretch')
         else:
             st.info("Aucune vente encore - Bilan vide")
-            # ===== 📜 JOURNAL COMPLET - ARCHIVAGE PDG - Ouverture -> Fermeture =====
-    st.divider()
-    st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white;">📜 JOURNAL COMPLET - ARCHIVAGE PDG - Rien n\'échappe</div></div>', unsafe_allow_html=True)
-    st.caption("Toutes les activités de la caisse, de l'Ouverture à la Fermeture. Qui fait quoi, quand, combien, par quelle caisse.")
-
-    # Choix du jour à consulter
-    all_caisse = load_caisse()
-    dates_dispo = sorted(all_caisse.keys(), reverse=True)
-    # Ajoute aujourd'hui même s'il n'y a pas encore de caisse
-    import datetime as _dt
-    _today_str = _dt.date.today().isoformat()
-    if _today_str not in dates_dispo:
-        dates_dispo = [_today_str] + dates_dispo
+        # ===== 📜 JOURNAL COMPLET - ARCHIVAGE PDG - Ouverture -> Fermeture =====
+        st.divider()
+        st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white;">📜 JOURNAL COMPLET - ARCHIVAGE PDG - Rien n\'échappe</div></div>', unsafe_allow_html=True)
+        st.caption("Toutes les activités de la caisse, de l'Ouverture à la Fermeture. Qui fait quoi, quand, combien, par quelle caisse.")
+        # Choix du jour à consulter
+        all_caisse = load_caisse()
+        dates_dispo = sorted(all_caisse.keys(), reverse=True)
+        # Ajoute aujourd'hui même s'il n'y a pas encore de caisse
+        import datetime as _dt
+        _today_str = _dt.date.today().isoformat()
+        if _today_str not in dates_dispo:
+            dates_dispo = [_today_str] + dates_dispo
         if not dates_dispo:
             st.info("Aucun journal pour le moment.")
-    else:
-        date_choisie_journal = st.selectbox("Choisir le jour à consulter :", dates_dispo, key="journal_date_pdg")
-        data_jour = all_caisse.get(date_choisie_journal, {})
-        logs_jour = data_jour.get("logs", [])
-
-        # --- On reconstruit aussi ce qui n'est pas dans logs, pour que rien n'échappe ---
-        journal = []
-        # Ouverture
-        if data_jour.get("ouverture"):
-            journal.append({"Heure": "08:00:00", "Qui": "-", "Action": "OUVERTURE", "Détail": str(data_jour.get("ouverture")), "Montant": sum(data_jour.get("ouverture", {}).values()), "Caisse": "Toutes"})
-        # Logs = Ventes, Dépenses, Transferts, Fermeture... déjà enregistrés
-        for l in logs_jour:
-            journal.append({
-                "Heure": l.get("heure", ""),
-                "Qui": l.get("user", ""),
-                "Action": l.get("action", ""),
-                "Détail": l.get("note", "") or l.get("methode", ""),
-                "Montant": float(l.get("montant", l.get("montant_fcfa", l.get("total_fcfa", l.get("total", 0)))) or 0),
-                "Caisse": l.get("methode", ""),
-            })
-        # Transferts du jour (au cas où log manquant)
-        # VENTES du jour depuis SUPABASE - c'est la vraie source
-        try:
-            _ventes_sup = charger_ventes() or []
-        except Exception:
-            _ventes_sup = []
-        for v in _ventes_sup:
-            _date_v = str(v.get("date_vente", v.get("date", v.get("created_at", ""))))[:10]
-            if _date_v != str(date_choisie_journal):
-                continue
-            _total_v = float(v.get("total_fcfa", v.get("total", v.get("montant_total", 0))) or 0)
-            _heure_v = v.get("heure", v.get("heure_vente", ""))
-            if not _heure_v and v.get("created_at"):
-                _heure_v = str(v.get("created_at"))[11:19]
-            journal.append({
-                "Heure": _heure_v,
-                "Qui": v.get("vendeur", v.get("user", "")),
-                "Action": "VENTE",
-                "Détail": f"{v.get('numero_facture', '')} - {v.get('nom_client', '')} ({v.get('type_client', '')})",
-                "Montant": _total_v,
-                "Caisse": v.get("methode_paiement", v.get("methode", "")),
-            })
-
-        for t in data_jour.get("transferts", []):
-            journal.append({"Heure": t.get("heure", ""), "Qui": t.get("qui", ""), "Action": f"TRANSFERT {t.get('type','')}", "Détail": f"{t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')} - {t.get('beneficiaire','')} - Code: {t.get('code','')} - N°: {t.get('numero','')}", "Montant": t.get("montant", 0), "Caisse": t.get("de", "")})
-        # Dépenses du jour
-        for d in data_jour.get("depenses", []):
-            journal.append({"Heure": d.get("heure", ""), "Qui": d.get("qui", d.get("user","")), "Action": "DEPENSE", "Détail": f"{d.get('motif','')} - {d.get('note','')}", "Montant": float(d.get("montant", d.get("montant_fcfa", 0)) or 0), "Caisse": d.get("methode", d.get("caisse",""))})
-
-        journal = sorted(journal, key=lambda x: str(x.get("Heure", "")))
-        if journal:
-            import pandas as pd
-            df_journal = pd.DataFrame(journal)
-            st.dataframe(df_journal, width="stretch", hide_index=True)
-            st.caption(f"Total lignes archivées ce jour : {len(df_journal)} | Total montants tracés : {sum([j.get('Montant',0) or 0 for j in journal]):,} F")
-            # PDF téléchargeable
-            try:
-                from fpdf import FPDF
-                pdf = FPDF(orientation="L", unit="mm", format="A4")
-                pdf.add_page()
-                pdf.set_font("Helvetica", "B", 13)
-                pdf.cell(0, 10, f"JOURNAL COMPLET - {date_choisie_journal} - APGIV - Archivage PDG", ln=True, align="C")
-                pdf.set_font("Helvetica", "", 8)
-                pdf.cell(0, 6, "Ouverture -> Fermeture | Qui fait quoi, quand, combien, par quelle caisse | Rien n'echappe", ln=True, align="C")
-                pdf.ln(3)
-                # En-tête
-                cols = ["Heure", "Qui", "Action", "Detail", "Montant", "Caisse"]
-                widths = [22, 30, 32, 120, 30, 30]
-                pdf.set_font("Helvetica", "B", 8)
-                for i, c in enumerate(cols):
-                    pdf.cell(widths[i], 7, c, border=1)
-                pdf.ln()
-                pdf.set_font("Helvetica", "", 7)
-                for j in journal:
-                    txt_detail = str(j.get("Détail", ""))[:110]
-                    pdf.cell(widths[0], 6, str(j.get("Heure", "")), border=1)
-                    pdf.cell(widths[1], 6, str(j.get("Qui", ""))[:18], border=1)
-                    pdf.cell(widths[2], 6, str(j.get("Action", ""))[:20], border=1)
-                    pdf.cell(widths[3], 6, txt_detail, border=1)
-                    pdf.cell(widths[4], 6, f"{j.get('Montant',0):,}", border=1, align="R")
-                    pdf.cell(widths[5], 6, str(j.get("Caisse", ""))[:18], border=1)
-                    pdf.ln()
-                pdf_bytes = bytes(pdf.output())
-                st.download_button("📄 Télécharger PDF Journal du jour", data=pdf_bytes, file_name=f"Journal_Complet_{date_choisie_journal}.pdf", mime="application/pdf", width="stretch")
-            except Exception as e:
-                csv_j = df_journal.to_csv(index=False).encode("utf-8")
-                st.download_button("📄 Télécharger Journal CSV (PDF indisponible)", data=csv_j, file_name=f"Journal_{date_choisie_journal}.csv", mime="text/csv", width="stretch")
         else:
-            st.info("Aucune activité archivée ce jour-là.")
+            date_choisie_journal = st.selectbox("Choisir le jour à consulter :", dates_dispo, key="journal_date_pdg")
+            data_jour = all_caisse.get(date_choisie_journal, {})
+            logs_jour = data_jour.get("logs", [])
+            # --- On reconstruit aussi ce qui n'est pas dans logs, pour que rien n'échappe ---
+            journal = []
+            # Ouverture
+            if data_jour.get("ouverture"):
+                journal.append({"Heure": "08:00:00", "Qui": "-", "Action": "OUVERTURE", "Détail": str(data_jour.get("ouverture")), "Montant": sum(data_jour.get("ouverture", {}).values()), "Caisse": "Toutes"})
+            # Logs = Ventes, Dépenses, Transferts, Fermeture... déjà enregistrés
+            for l in logs_jour:
+                journal.append({
+                    "Heure": l.get("heure", ""), "Qui": l.get("user", ""), "Action": l.get("action", ""),
+                    "Détail": l.get("note", "") or l.get("methode", ""),
+                    "Montant": float(l.get("montant", l.get("montant_fcfa", l.get("total_fcfa", l.get("total", 0)))) or 0),
+                    "Caisse": l.get("methode", ""),
+                })
+            # VENTES du jour depuis SUPABASE - c'est la vraie source
+            try:
+                _ventes_sup = charger_ventes() or []
+            except Exception:
+                _ventes_sup = []
+            for v in _ventes_sup:
+                _date_v = str(v.get("date_vente", v.get("date", v.get("created_at", ""))))[:10]
+                if _date_v != str(date_choisie_journal):
+                    continue
+                _total_v = float(v.get("total_fcfa", v.get("total", v.get("montant_total", 0))) or 0)
+                _heure_v = v.get("heure", v.get("heure_vente", ""))
+                if not _heure_v and v.get("created_at"):
+                    _heure_v = str(v.get("created_at"))[11:19]
+                journal.append({
+                    "Heure": _heure_v, "Qui": v.get("vendeur", v.get("user", "")), "Action": "VENTE",
+                    "Détail": f"{v.get('numero_facture', '')} - {v.get('nom_client', '')} ({v.get('type_client', '')})",
+                    "Montant": _total_v, "Caisse": v.get("methode_paiement", v.get("methode", "")),
+                })
+            for t in data_jour.get("transferts", []):
+                journal.append({"Heure": t.get("heure", ""), "Qui": t.get("qui", ""), "Action": f"TRANSFERT {t.get('type','')}", "Détail": f"{t.get('de','')} -> {t.get('vers','')} - {t.get('motif','')} - {t.get('beneficiaire','')} - Code: {t.get('code','')} - N°: {t.get('numero','')}", "Montant": t.get("montant", 0), "Caisse": t.get("de", "")})
+            # Dépenses du jour
+            for d in data_jour.get("depenses", []):
+                journal.append({"Heure": d.get("heure", ""), "Qui": d.get("qui", d.get("user","")), "Action": "DEPENSE", "Détail": f"{d.get('motif','')} - {d.get('note','')}", "Montant": float(d.get("montant", d.get("montant_fcfa", 0)) or 0), "Caisse": d.get("methode", d.get("caisse",""))})
+            journal = sorted(journal, key=lambda x: str(x.get("Heure", "")))
+            if journal:
+                import pandas as pd
+                df_journal = pd.DataFrame(journal)
+                st.dataframe(df_journal, width="stretch", hide_index=True)
+                st.caption(f"Total lignes archivées ce jour : {len(df_journal)} | Total montants tracés : {sum([j.get('Montant',0) or 0 for j in journal]):,} F")
+                # PDF téléchargeable
+                try:
+                    from fpdf import FPDF
+                    pdf = FPDF(orientation="L", unit="mm", format="A4")
+                    pdf.add_page()
+                    pdf.set_font("Helvetica", "B", 13)
+                    pdf.cell(0, 10, f"JOURNAL COMPLET - {date_choisie_journal} - APGIV - Archivage PDG", ln=True, align="C")
+                    pdf.set_font("Helvetica", "", 8)
+                    pdf.cell(0, 6, "Ouverture -> Fermeture | Qui fait quoi, quand, combien, par quelle caisse | Rien n'echappe", ln=True, align="C")
+                    pdf.ln(3)
+                    # En-tête
+                    cols = ["Heure", "Qui", "Action", "Detail", "Montant", "Caisse"]
+                    widths = [22, 30, 32, 120, 30, 30]
+                    pdf.set_font("Helvetica", "B", 8)
+                    for i, c in enumerate(cols):
+                        pdf.cell(widths[i], 7, c, border=1)
+                    pdf.ln()
+                    pdf.set_font("Helvetica", "", 7)
+                    for j in journal:
+                        txt_detail = str(j.get("Détail", ""))[:110]
+                        pdf.cell(widths[0], 6, str(j.get("Heure", "")), border=1)
+                        pdf.cell(widths[1], 6, str(j.get("Qui", ""))[:18], border=1)
+                        pdf.cell(widths[2], 6, str(j.get("Action", ""))[:20], border=1)
+                        pdf.cell(widths[3], 6, txt_detail, border=1)
+                        pdf.cell(widths[4], 6, f"{j.get('Montant',0):,}", border=1, align="R")
+                        pdf.cell(widths[5], 6, str(j.get("Caisse", ""))[:18], border=1)
+                        pdf.ln()
+                    pdf_bytes = bytes(pdf.output())
+                    st.download_button("📄 Télécharger PDF Journal du jour", data=pdf_bytes, file_name=f"Journal_Complet_{date_choisie_journal}.pdf", mime="application/pdf", width="stretch")
+                except Exception as e:
+                    csv_j = df_journal.to_csv(index=False).encode("utf-8")
+                    st.download_button("📄 Télécharger Journal CSV (PDF indisponible)", data=csv_j, file_name=f"Journal_{date_choisie_journal}.csv", mime="text/csv", width="stretch")
+            else:
+                st.info("Aucune activité archivée ce jour-là.")
         st.divider()
         c_sec1, c_sec2 = st.columns(2, gap="large")
         with c_sec1:
@@ -3827,11 +3312,12 @@ elif menu == "Compta Privee":
                     else:
                         st.error("PIN trop court (4 chiffres min)")
 
-        with c_sec2:
-            st.write("")
-            if st.button("🔒 Verrouiller Compta Privee", width='stretch'):
-                st.session_state.auth_compta=False
-                st.rerun()
+            with c_sec2:
+                st.write("")
+                if st.button("🔒 Verrouiller Compta Privee", width='stretch'):
+                    st.session_state.auth_compta = False
+                    st.rerun()
+
 # ================= ⚙️ ADMINISTRATION =================
 elif menu == "⚙️ Administration":
     st.title("⚙️ Administration - Zone PDG")
@@ -3841,13 +3327,13 @@ elif menu == "⚙️ Administration":
         nom_agent_urg = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_reset", placeholder="Ex: Diane")
         ok_acces, qui_a_fait, est_urgence = verifier_acces(mdp, nom_agent_urg)
         if ok_acces:
-          if est_urgence:
-              st.success(f"✅ Accès Urgence débloqué pour {nom_agent_urg} - Tout ce que tu fais sera tracé 🚨")
-              st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
-              st.info("Gardé : Produits + Diane + Paramètres + Zones livraison. Effacé : Clients, Commandes, Lignes, Paiements, Bons achat, Distributeurs, Fidélité, Témoignages, Stock mouvements.")
-              c1 = st.checkbox("Je confirme, effacer tous les tests", key="reset_c1")
-              c2 = st.checkbox("J'ai fait une sauvegarde dans Supabase", key="reset_c2")
-          if c1 and c2:
+            if est_urgence:
+                st.success(f"✅ Accès Urgence débloqué pour {nom_agent_urg} - Tout ce que tu fais sera tracé 🚨")
+            st.warning("⚠️ ATTENTION : Va effacer TOUS les tests.")
+            st.info("Gardé : Produits + Diane + Paramètres + Zones livraison. Effacé : Clients, Commandes, Lignes, Paiements, Bons achat, Distributeurs, Fidélité, Témoignages, Stock mouvements.")
+            c1 = st.checkbox("Je confirme, effacer tous les tests", key="reset_c1")
+            c2 = st.checkbox("J'ai fait une sauvegarde dans Supabase", key="reset_c2")
+            if c1 and c2:
                 if st.button("🔄 REMISE À ZÉRO - MODE LANCEMENT", type="primary", key="btn_reset_lancement"):
                     try:
                         for tbl in ["clients","commandes","lignes_commandes","paiements","bons_achat","distributeurs","fidelite","temoignages","stock_mouvements"]:
@@ -3860,7 +3346,6 @@ elif menu == "⚙️ Administration":
                         st.error(f"Erreur : {e}")
         elif mdp != "":
             st.error("Mot de passe incorrect.")
-
     with st.expander("🚨 Zone PDG - Changer le Code Urgence"):
         mdp_urg = st.text_input("Mot de passe PDG", type="password", key="mdp_pdg_urg")
         if mdp_urg == st.secrets.get("PDG_PASSWORD", "") and mdp_urg != "":
@@ -3885,7 +3370,7 @@ elif menu == "⚙️ Administration":
                             supa_insert("parametres", {"cle": "CODE_URGENCE_PDG", "valeur": nouveau_code_urg.strip()})
                     except Exception as e:
                         st.warning(f"Sauvé en session mais pas dans Supabase : {e}")
-                        st.success(f"✅ Code Urgence changé ! Nouveau code : {nouveau_code_urg.strip()} - Sauvé dans Supabase, il restera après Reboot.")
-                        st.rerun()
+                    st.success(f"✅ Code Urgence changé ! Nouveau code : {nouveau_code_urg.strip()} - Sauvé dans Supabase, il restera après Reboot.")
+                    st.rerun()
         elif mdp_urg != "":
             st.warning("⛔ Mot de passe PDG incorrect.")
