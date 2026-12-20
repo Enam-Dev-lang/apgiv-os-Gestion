@@ -1456,6 +1456,36 @@ if menu == "Tableau de Bord APGIV":
         top_mois_nom = str(classement_mois.index[0])
         top_mois_ca = int(classement_mois.iloc[0])
     jour_actuel = datetime.now().strftime("%d/%m/%Y")
+    # --- SYNC VENTES : remplir session_state depuis Supabase comme Historique ---
+    if not st.session_state.get("ventes"):
+        try:
+            _rows_sync = supa_get("ventes") or []
+            _items_sync = supa_get("ventes_items") or []
+            _by_sync = {}
+            for _it in _items_sync:
+                _by_sync.setdefault(str(_it.get("vente_id")), []).append(_it)
+            _ventes_sync = []
+            for _v in _rows_sync:
+                _d_raw = str(_v.get("date_vente", "") or "")
+                _d = _d_raw
+                if len(_d_raw) >= 10 and _d_raw[4] == "-":
+                    _d = f"{_d_raw[8:10]}/{_d_raw[5:7]}/{_d_raw[0:4]}" + (_d_raw[10:16] if len(_d_raw) >= 16 else "")
+                _ventes_sync.append({
+                    "id": _v.get("id"),
+                    "Code": _v.get("numero_facture", ""),
+                    "Date": _d,
+                    "Client": _v.get("nom_client", "") or "",
+                    "Agent": _v.get("vendeur", "") or "",
+                    "Zone": _v.get("zone", "") or "",
+                    "Total": int(float(_v.get("total_fcfa", 0) or 0)),
+                    "Paiement": _v.get("mode_paiement", "") or "",
+                    "Statut": _v.get("statut", "") or "",
+                    "Avance": int(float(_v.get("avance_fcfa", 0) or 0)),
+                    "Restant": int(float(_v.get("restant_fcfa", 0) or 0)),
+                })
+            st.session_state.ventes = _ventes_sync
+        except Exception:
+            pass
     ventes_jour = [v for v in st.session_state.ventes if jour_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_jour_nom = "— Aucune vente —"
     if ventes_jour:
