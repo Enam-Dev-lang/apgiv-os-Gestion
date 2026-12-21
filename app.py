@@ -1,5 +1,5 @@
 # ============================================================
-# APGIV OS GESTION - V3 FINALE - CLIENTS + LIVRAISON + SUPABASE
+# APGIV OS GESTION - BY ENAM.DEV - V FINALE - CLIENTS + LIVRAISON + SUPABASE
 # UN SEUL FICHIER - A COLLER EN ENTIER DANS app.py
 # CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF PDG + Inventaire + Inventaire Auto
 # ============================================================
@@ -39,10 +39,111 @@ import urllib.parse
 WHATSAPP_APGIV = "22890020232"
 TEL_SERVICE_CLIENT = "90 98 11 91 / 99 12 88 18"
 
-def generer_facture_pdf_apgiv(vente, items):
-    pdf = FPDF()
+
+# ============================================================
+# PDF APGIV UNIFIES - EN-TETE COMMUN AUX 6 PDF
+# En-tete/formats = facture payee directe
+# Infos societe sous l'en-tete = facture credit
+# ============================================================
+def _apgiv_txt(t):
+    return str(t if t is not None else "").encode("latin-1", "replace").decode("latin-1")
+
+def _apgiv_nom_sans_code(nom):
+    import re as _re
+    n = _re.sub(r"\s*\([^)]*\)", "", str(nom or ""))
+    n = _re.sub(r"\s*-\s*APG[-\w]*$", "", n.strip(), flags=_re.IGNORECASE)
+    return n.strip()
+
+def _apgiv_montant(v):
+    try:
+        return f"{int(float(v or 0)):,}".replace(",", " ")
+    except Exception:
+        return "0"
+
+class _PDF_APGIV(FPDF):
+    def __init__(self, orientation="P", remerciement="", pied=""):
+        super().__init__(orientation=orientation, unit="mm", format="A4")
+        self._remerciement = remerciement
+        self._pied = pied
+        self.set_auto_page_break(auto=True, margin=20)
+    def header(self):
+        self.set_draw_color(200, 160, 64); self.set_line_width(0.9)
+        self.rect(4, 4, self.w - 8, self.h - 8)
+        self.set_draw_color(6, 41, 20); self.set_line_width(0.4)
+        self.rect(6.5, 6.5, self.w - 13, self.h - 13)
+    def footer(self):
+        self.set_y(-18)
+        self.set_draw_color(200, 160, 64); self.set_line_width(0.4)
+        self.line(self.w/2 - 45, self.get_y(), self.w/2 + 45, self.get_y())
+        self.ln(3)
+        self.set_font("Arial", "I", 8.5); self.set_text_color(100, 100, 100)
+        self.cell(0, 5, _apgiv_txt(self._remerciement), new_x="LMARGIN", new_y="NEXT", align="C")
+        if self._pied:
+            self.set_font("Arial", "", 7.5)
+            self.cell(0, 5, _apgiv_txt(self._pied), new_x="LMARGIN", new_y="NEXT", align="C")
+
+def _apgiv_entete(pdf, titre, droite):
+    VERT = (6, 41, 20); OR = (200, 160, 64)
+    larg = pdf.w - 24
+    pdf.set_fill_color(*VERT); pdf.rect(12, 11, larg, 28, "F")
+    if os.path.exists(LOGO_PATH):
+        pdf.image(LOGO_PATH, x=15, y=13, w=32)
+    pdf.set_xy(52, 14); pdf.set_font("Arial", "B", 20); pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align="L")
+    pdf.set_x(52); pdf.set_font("Arial", "I", 10); pdf.set_text_color(*OR)
+    pdf.cell(120, 6, "L'Excellence au Naturel", new_x="LMARGIN", new_y="NEXT", align="L")
+    pdf.set_x(52); pdf.set_font("Arial", "", 7.5); pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 5, "Produits 100% Naturels | Lome - Togo", new_x="LMARGIN", new_y="NEXT", align="L")
+    pdf.set_draw_color(*OR); pdf.set_line_width(1.2); pdf.line(12, 39, 12 + larg, 39)
+    pdf.set_y(41); pdf.set_x(12); pdf.set_font("Arial", "", 10); pdf.set_text_color(0, 0, 0)
+    pdf.cell(larg, 6, "Comptabilite Centrale - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.set_x(12)
+    pdf.cell(larg, 6, _apgiv_txt(f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}"), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2); pdf.set_x(12); pdf.set_font("Arial", "B", 15); pdf.set_text_color(*VERT)
+    pdf.cell(larg * 0.58, 10, _apgiv_txt(titre), new_x="END", new_y="LAST", align="L")
+    pdf.set_font("Arial", "B", 10); pdf.set_text_color(*OR)
+    pdf.cell(larg * 0.42, 10, _apgiv_txt(droite), new_x="LMARGIN", new_y="NEXT", align="R")
+    pdf.set_draw_color(*OR); pdf.set_line_width(0.4)
+    pdf.line(12, pdf.get_y() + 1, 12 + larg, pdf.get_y() + 1)
+    pdf.ln(5); pdf.set_text_color(0, 0, 0)
+    return pdf
+
+def _apgiv_nouveau_pdf(titre, droite, remerciement, pied="", orientation="P"):
+    pdf = _PDF_APGIV(orientation=orientation, remerciement=remerciement, pied=pied)
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 18)
+    return _apgiv_entete(pdf, titre, droite)
+
+def _apgiv_entete_tableau(pdf, colonnes):
+    pdf.set_font("Arial", "B", 10); pdf.set_fill_color(6, 41, 20)
+    pdf.set_text_color(255, 255, 255); pdf.set_draw_color(6, 41, 20); pdf.set_x(12)
+    for titre, larg, align in colonnes:
+        pdf.cell(larg, 10, _apgiv_txt(titre), 1, 0, align, True)
+    pdf.ln(); pdf.set_font("Arial", "", 10); pdf.set_text_color(0, 0, 0)
+
+def _apgiv_ligne(pdf, i, cellules):
+    pdf.set_fill_color(255, 255, 255) if i % 2 == 0 else pdf.set_fill_color(245, 235, 210)
+    pdf.set_x(12)
+    for texte, larg, align in cellules:
+        pdf.cell(larg, 9, _apgiv_txt(texte), 1, 0, align, True)
+    pdf.ln()
+
+def _apgiv_bloc_total(pdf, texte):
+    y = pdf.get_y() + 1
+    pdf.set_fill_color(6, 41, 20); pdf.rect(112, y, 86, 12, "F")
+    pdf.set_xy(112, y + 1); pdf.set_font("Arial", "B", 12); pdf.set_text_color(255, 255, 255)
+    pdf.cell(86, 10, _apgiv_txt(texte), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.set_y(y + 16); pdf.set_text_color(0, 0, 0)
+
+def _apgiv_bytes(pdf):
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf"); tmp.close()
+    pdf.output(tmp.name)
+    with open(tmp.name, "rb") as f:
+        data = f.read()
+    try: os.remove(tmp.name)
+    except Exception: pass
+    return data
+
+def generer_facture_pdf_apgiv(vente, items):
     _total_f = float(vente.get("total_fcfa", vente.get("total", vente.get("montant_total", 0))) or 0)
     _avance_f = float(vente.get("avance_fcfa", vente.get("avance", vente.get("montant_avance", 0))) or 0)
     _restant_f = vente.get("restant_fcfa", vente.get("restant", vente.get("montant_restant", None)))
@@ -51,67 +152,30 @@ def generer_facture_pdf_apgiv(vente, items):
     _restant_f = float(_restant_f or 0)
     _statut_f = str(vente.get("statut", "")).upper()
     _est_credit_f = (_restant_f > 0) or (_statut_f in ["PARTIEL", "CREDIT", "CRÉDIT"])
-    pdf.cell(0, 12, "APGIV - FACTURE", ln=True, align="C")
-    if _est_credit_f:
-        pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, 10, "FACTURE A CREDIT - RESTANT A PAYER", ln=True, align="C")
-    else:
-        pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, 10, "FACTURE PAYEE", ln=True, align="C")
-    pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 7, "Comptabilite Centrale - Lome, Togo", ln=True, align="C")
-    pdf.cell(0, 7, f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}", ln=True, align="C")
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(0, 8, f"Facture N: {vente.get('numero_facture', '')} | Date: {vente.get('date_vente', '')}", ln=True)
-    pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 7, f"Client: {vente.get('nom_client', '')} ({vente.get('type_client', '')})", ln=True)
-    pdf.cell(0, 7, f"Telephone: {vente.get('telephone_client', vente.get('telephone', ''))}", ln=True)
-    pdf.cell(0, 7, f"Vendeur: {vente.get('vendeur', '')}", ln=True)
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(80, 8, "Produit", border=1, align="C")
-    pdf.cell(30, 8, "Prix", border=1, align="C")
-    pdf.cell(25, 8, "Qte", border=1, align="C")
-    pdf.cell(40, 8, "Sous-total", border=1, ln=True, align="C")
-    pdf.set_font("Helvetica", "", 11)
-    for it in items:
+    _titre_f = "FACTURE A CREDIT" if _est_credit_f else "FACTURE PAYEE"
+    _merci_f = "Merci de regler le restant. APGIV vous remercie." if _restant_f > 0 else "Facture soldee. Merci pour votre achat. APGIV vous remercie."
+    pdf = _apgiv_nouveau_pdf(_titre_f, f"N {vente.get('numero_facture', '')} / {str(vente.get('date_vente', ''))[:10]}", _merci_f)
+    pdf.set_x(12); pdf.set_font("Arial", "", 11)
+    pdf.cell(0, 7, _apgiv_txt(f"Client: {vente.get('nom_client', '')} ({vente.get('type_client', '')})"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(12); pdf.cell(0, 7, _apgiv_txt(f"Telephone: {vente.get('telephone_client', vente.get('telephone', ''))}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(12); pdf.cell(0, 7, _apgiv_txt(f"Vendeur: {_apgiv_nom_sans_code(vente.get('vendeur', ''))}"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+    _apgiv_entete_tableau(pdf, [(" Produit", 80, "L"), ("Prix", 36, "C"), ("Qte", 24, "C"), ("Sous-total", 46, "C")])
+    for i, it in enumerate(items):
         _nom_it = it.get("produit_nom", it.get("nom", it.get("produit", "")))
-        _prix_it = it.get("prix_unitaire_fcfa", it.get("prix", it.get("prix_unitaire", 0)))
-        _qte_it = it.get("quantite", it.get("qte", 1))
-        _st_it = it.get("sous_total", float(_prix_it or 0) * float(_qte_it or 0))
-        pdf.cell(80, 8, str(_nom_it), border=1)
-        pdf.cell(30, 8, f"{_prix_it} FCFA", border=1, align="C")
-        pdf.cell(25, 8, str(_qte_it), border=1, align="C")
-        pdf.cell(40, 8, f"{_st_it} FCFA", border=1, ln=True, align="C")
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 13)
-    pdf.cell(0, 9, f"TOTAL: {int(_total_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "", 12)
-    pdf.cell(0, 8, f"AVANCE PAYEE: {int(_avance_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 10, f"RESTANT A PAYER: {int(_restant_f)} FCFA", ln=True)
-    pdf.set_font("Helvetica", "B", 12)
-    if _est_credit_f:
-        pdf.cell(0, 8, "STATUT: CREDIT - PARTIEL - A SOLDER", ln=True)
-    else:
-        pdf.cell(0, 8, "STATUT: PAYEE - SOLDEE", ln=True)
-    if _restant_f > 0:
-        pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 7, "Merci de regler le restant. APGIV vous remercie.", ln=True)
-    else:
-        pdf.set_font("Helvetica", "I", 10)
-        pdf.cell(0, 7, "Facture soldee. Merci pour votre achat. APGIV vous remercie.", ln=True)
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
-    tmp.close()
-    pdf.output(tmp.name)
-    with open(tmp.name, "rb") as _f:
-        _data = _f.read()
-    try:
-        os.remove(tmp.name)
-    except Exception:
-        pass
-    return _data
+        _prix_it = float(it.get("prix_unitaire_fcfa", it.get("prix", it.get("prix_unitaire", 0))) or 0)
+        _qte_it = int(float(it.get("quantite", it.get("qte", 1)) or 1))
+        _st_it = float(it.get("sous_total", _prix_it * _qte_it) or (_prix_it * _qte_it))
+        _apgiv_ligne(pdf, i, [(f" {str(_nom_it)[:36]}", 80, "L"), (f"{_apgiv_montant(_prix_it)} F", 36, "C"), (str(_qte_it), 24, "C"), (f"{_apgiv_montant(_st_it)} F CFA", 46, "C")])
+    pdf.ln(4); pdf.set_x(12); pdf.set_font("Arial", "B", 13)
+    pdf.cell(0, 9, f"TOTAL: {_apgiv_montant(_total_f)} FCFA", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(12); pdf.set_font("Arial", "", 12)
+    pdf.cell(0, 8, f"AVANCE PAYEE: {_apgiv_montant(_avance_f)} FCFA", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(12); pdf.set_font("Arial", "B", 14)
+    pdf.cell(0, 10, f"RESTANT A PAYER: {_apgiv_montant(_restant_f)} FCFA", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(12); pdf.set_font("Arial", "B", 12)
+    pdf.cell(0, 8, "STATUT: CREDIT - PARTIEL - A SOLDER" if _est_credit_f else "STATUT: PAYEE - SOLDEE", new_x="LMARGIN", new_y="NEXT")
+    return _apgiv_bytes(pdf)
 
 def generer_numero_facture():
     """Numéro auto, séquentiel par jour, jamais répété. Ignore les anciens numéros heure type 102126."""
@@ -728,12 +792,16 @@ def generer_facture_pdf(vente):
     pdf.set_draw_color(*OR)
     pdf.set_line_width(1.2)
     pdf.line(12, 39, 198, 39)
-    pdf.ln(4)
+    pdf.set_y(41); pdf.set_x(12); pdf.set_font("Arial", '', 10); pdf.set_text_color(0, 0, 0)
+    pdf.cell(186, 6, "Comptabilite Centrale - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_x(12)
+    pdf.cell(186, 6, _apgiv_txt(f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}"), new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.ln(2)
     # ===== TITRE FACTURE =====
     pdf.set_x(12)
     pdf.set_font("Arial", 'B', 17)
     pdf.set_text_color(*VERT)
-    pdf.cell(95, 10, "FACTURE", new_x="END", new_y="LAST", align='L')
+    pdf.cell(95, 10, "FACTURE PAYEE", new_x="END", new_y="LAST", align='L')
     # Numéro facture à droite
     pdf.set_font("Arial", 'B', 10)
     pdf.set_text_color(*OR)
@@ -758,7 +826,7 @@ def generer_facture_pdf(vente):
     pdf.set_xy(115, y_start+2)
     pdf.cell(80, 6, f"Date : {vente.get('Date','')}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(115)
-    pdf.cell(80, 6, f"Vendeur : {vente.get('Agent','')} ({vente.get('Code','')})", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(80, 6, f"Vendeur : {_apgiv_nom_sans_code(vente.get('Agent',''))}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_x(115)
     pdf.cell(80, 6, f"Zone : {vente.get('Zone','-')}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_y(y_start + 25)
@@ -848,21 +916,26 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.set_xy(12, 11)
     # Bandeau VERT - comme facture vente
     pdf.set_fill_color(*VERT)
-    pdf.rect(12, 11, 186, 22, 'F')
+    pdf.rect(12, 11, 186, 28, 'F')
     if os.path.exists(LOGO_PATH):
-        pdf.image(LOGO_PATH, x=15, y=12, w=28)
-    pdf.set_xy(52, 13)
+        pdf.image(LOGO_PATH, x=15, y=13, w=32)
+    pdf.set_xy(52, 14)
     pdf.set_font("Arial", 'B', 20)
     pdf.set_text_color(255, 255, 255)
     pdf.cell(120, 9, "APGIV OS Gestion", new_x="LMARGIN", new_y="NEXT", align='L')
     pdf.set_x(52)
-    pdf.set_font("Arial", '', 9)
-    pdf.cell(120, 6, "Produits 100% Naturels - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_font("Arial", 'I', 10); pdf.set_text_color(*OR)
+    pdf.cell(120, 6, "L'Excellence au Naturel", new_x="LMARGIN", new_y="NEXT", align='L')
     pdf.set_x(52)
-    pdf.set_font("Arial", '', 9)
-    pdf.cell(120, 6, "WhatsApp: (+228) 90 02 02 32", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_font("Arial", '', 7.5); pdf.set_text_color(255, 255, 255)
+    pdf.cell(120, 5, "Produits 100% Naturels | Lome - Togo", new_x="LMARGIN", new_y="NEXT", align='L')
+    pdf.set_draw_color(*OR); pdf.set_line_width(1.2); pdf.line(12, 39, 198, 39)
+    pdf.set_y(41); pdf.set_x(12); pdf.set_font("Arial", '', 10); pdf.set_text_color(0, 0, 0)
+    pdf.cell(186, 6, "Comptabilite Centrale - Lome, Togo", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_x(12)
+    pdf.cell(186, 6, _apgiv_txt(f"WhatsApp: (+228) 90 02 02 32 | Service Client: {TEL_SERVICE_CLIENT}"), new_x="LMARGIN", new_y="NEXT", align='C')
     # Titre - Dépenses
-    pdf.set_y(44)
+    pdf.set_y(55)
     pdf.set_x(12)
     pdf.set_font("Arial", 'B', 16)
     pdf.set_text_color(*VERT)
@@ -1181,25 +1254,14 @@ def calculer_stats_periode(all_data, type_periode, ref_date):
 def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
     if not HAS_FPDF:
         return None
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
-    if os.path.exists(LOGO_PATH):
-        pdf.image(LOGO_PATH, x=10, y=8, w=38)
-    pdf.set_font("Arial", 'B', 16)
-    pdf.set_text_color(6,41,20)
-    pdf.cell(0,12,'APGIV OS Gestion', new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.set_font("Arial", 'B', 11)
-    pdf.set_text_color(200,160,64)
-    pdf.cell(0,7,"L'Excellence au Naturel", new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.ln(4)
-    pdf.set_font("Arial", 'B', 14)
-    pdf.set_text_color(6,41,20)
     titre = {"Journalier": "RAPPORT JOURNALIER", "Mensuel": "RAPPORT MENSUEL", "Annuel": "RAPPORT ANNUEL"}[type_periode]
-    pdf.cell(0,10, f"{titre} - COMPTABILITE CENTRALE", new_x="LMARGIN", new_y="NEXT", align='C')
-    pdf.set_font("Arial", '', 11)
-    pdf.set_text_color(0,0,0)
-    pdf.cell(0,7, f"Periode : {stats['libelle']} | Edite le : {datetime.now().strftime('%d/%m/%Y %H:%M')} | Par : {auteur or 'APGIV'}", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf = _PDF_APGIV(remerciement="APGIV - Ango Power Group International Vision - L'Excellence au Naturel", pied="Rapport genere par APGIV OS Gestion - Comptabilite Centrale")
+    pdf.set_left_margin(10); pdf.set_right_margin(10)
+    pdf.add_page()
+    _apgiv_entete(pdf, titre, f"Periode : {stats['libelle']}")
+    pdf.set_x(10); pdf.set_font("Arial", '', 11); pdf.set_text_color(0,0,0)
+    pdf.cell(0,7, _apgiv_txt(f"Edite le : {datetime.now().strftime('%d/%m/%Y %H:%M')} | Par : {_apgiv_nom_sans_code(auteur) or 'APGIV'}"), new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_x(10)
     pdf.cell(0,7, f"Jours avec activite : {stats['nb_jours']} | Jours clotures : {stats['nb_clotures']} | Depenses : {stats['nb_depenses']} | Transferts : {stats['transferts_nb']}", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.ln(4)
     pdf.set_fill_color(6,41,20)
@@ -1286,15 +1348,47 @@ def generer_rapport_pdf_caisse(type_periode, ref_date, stats, auteur=""):
             pdf.cell(28,7, f"{op['Montant']:,} F", 1)
             pdf.cell(24,7, op["Methode"][:12], 1)
             pdf.cell(60,7, (op["Note"] or "")[:35], 1, 1)
-    pdf.ln(8)
-    pdf.set_font("Arial", 'I', 8)
-    pdf.set_text_color(100,100,100)
-    pdf.cell(0,6, "APGIV - Ango Power Group International Vision - L'Excellence au Naturel - Rapport genere par APGIV OS Gestion", align='C')
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
     return tmp.name
 INVENTAIRE_FILE = "inventaire_historique.json"
+
+
+def generer_pdf_journal_complet(journal, date_choisie):
+    pdf = _apgiv_nouveau_pdf("JOURNAL COMPLET - ARCHIVAGE PDG", f"Jour : {date_choisie}",
+        "Ouverture -> Fermeture | Qui fait quoi, quand, combien, par quelle caisse",
+        "Rien n'echappe - APGIV OS Gestion", orientation="L")
+    _apgiv_entete_tableau(pdf, [("Heure", 22, "C"), ("Qui", 30, "C"), ("Action", 32, "C"), ("Detail", 125, "C"), ("Montant", 30, "C"), ("Caisse", 34, "C")])
+    for i, j in enumerate(journal):
+        _apgiv_ligne(pdf, i, [(str(j.get("Heure", "")), 22, "L"),
+            (_apgiv_nom_sans_code(j.get("Qui", ""))[:18], 30, "L"),
+            (str(j.get("Action", ""))[:20], 32, "L"),
+            (str(j.get("Détail", j.get("Detail", "")))[:110], 125, "L"),
+            (_apgiv_montant(j.get("Montant", 0)), 30, "R"),
+            (str(j.get("Caisse", ""))[:18], 34, "L")])
+    return _apgiv_bytes(pdf)
+
+def generer_pdf_rapport_journalier_privee(ventes_jour, today, resume):
+    pdf = _apgiv_nouveau_pdf("RAPPORT JOURNALIER - COMPTA PRIVEE", f"Periode : {today}",
+        "Rapport genere par APGIV OS Gestion - Compta Privee",
+        "APGIV - L'Excellence au Naturel")
+    pdf.set_font("Arial", "", 11)
+    for ligne in resume:
+        pdf.set_x(12)
+        pdf.cell(0, 7, _apgiv_txt(ligne), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+    _apgiv_entete_tableau(pdf, [(" Date", 32, "L"), ("Client", 38, "L"), ("Produit", 52, "L"), ("Qte", 14, "C"), ("Total", 28, "C"), ("Vendeur", 22, "C")])
+    for i, v in enumerate(ventes_jour):
+        _apgiv_ligne(pdf, i, [(f" {str(v.get('Date',''))[:16]}", 32, "L"),
+            (str(v.get("Client", ""))[:22], 38, "L"),
+            (str(v.get("Produit", ""))[:32], 52, "L"),
+            (str(v.get("Qte", "")), 14, "C"),
+            (f"{_apgiv_montant(v.get('Total', 0))} F", 28, "R"),
+            (_apgiv_nom_sans_code(v.get("Agent", ""))[:14], 22, "L")])
+    pdf.ln(4)
+    _apgiv_bloc_total(pdf, f"CA DU JOUR : {_apgiv_montant(sum(float(v.get('Total',0) or 0) for v in ventes_jour))} F CFA")
+    return _apgiv_bytes(pdf)
 
 def save_historique_inventaire(entree):
     hist = []
@@ -3245,8 +3339,14 @@ elif menu == "Compta Privee":
             st.write("")
             st.dataframe(pd.DataFrame(ventes_jour) if ventes_jour else pd.DataFrame([{"Info": "Aucune vente aujourd'hui"}]), width='stretch', hide_index=True)
             if ventes_jour:
-                csv = pd.DataFrame(ventes_jour).to_csv(index=False).encode('utf-8')
-                st.download_button("📥 Télécharger Rapport Journalier CSV", data=csv, file_name=f"Rapport_{today.replace('/','-')}.csv", mime="text/csv", width='stretch')
+                _resume_rapport = [f"Nombre de ventes aujourd'hui : {len(ventes_jour)}",
+                    f"Chiffre d'affaires du jour : {ca_jour} F CFA",
+                    f"Benefice jour (42%) : {int(ca_jour*0.42)} F",
+                    f"Produits les plus vendus : {', '.join(bilan_produit.index[:2]) if len(bilan_produit)>0 else 'Aucun'}",
+                    f"Top vendeur du jour : {bilan_agent.index[0] if len(bilan_agent)>0 else 'Aucun'}",
+                    f"Stock critique (<20) : {len([s for s in st.session_state.stock if s.get('Stock', 0)<20])} lots"]
+                _pdf_rapport = generer_pdf_rapport_journalier_privee(ventes_jour, today, _resume_rapport)
+                st.download_button("📄 Télécharger Rapport Journalier PDF", data=_pdf_rapport, file_name=f"Rapport_{today.replace('/','-')}.pdf", mime="application/pdf", width='stretch')
         else:
             st.info("Aucune vente encore - Bilan vide")
         # ===== 📜 JOURNAL COMPLET - ARCHIVAGE PDG - Ouverture -> Fermeture =====
@@ -3311,32 +3411,7 @@ elif menu == "Compta Privee":
                 st.caption(f"Total lignes archivées ce jour : {len(df_journal)} | Total montants tracés : {sum([j.get('Montant',0) or 0 for j in journal]):,} F")
                 # PDF téléchargeable
                 try:
-                    from fpdf import FPDF
-                    pdf = FPDF(orientation="L", unit="mm", format="A4")
-                    pdf.add_page()
-                    pdf.set_font("Helvetica", "B", 13)
-                    pdf.cell(0, 10, f"JOURNAL COMPLET - {date_choisie_journal} - APGIV - Archivage PDG", ln=True, align="C")
-                    pdf.set_font("Helvetica", "", 8)
-                    pdf.cell(0, 6, "Ouverture -> Fermeture | Qui fait quoi, quand, combien, par quelle caisse | Rien n'echappe", ln=True, align="C")
-                    pdf.ln(3)
-                    # En-tête
-                    cols = ["Heure", "Qui", "Action", "Detail", "Montant", "Caisse"]
-                    widths = [22, 30, 32, 120, 30, 30]
-                    pdf.set_font("Helvetica", "B", 8)
-                    for i, c in enumerate(cols):
-                        pdf.cell(widths[i], 7, c, border=1)
-                    pdf.ln()
-                    pdf.set_font("Helvetica", "", 7)
-                    for j in journal:
-                        txt_detail = str(j.get("Détail", ""))[:110]
-                        pdf.cell(widths[0], 6, str(j.get("Heure", "")), border=1)
-                        pdf.cell(widths[1], 6, str(j.get("Qui", ""))[:18], border=1)
-                        pdf.cell(widths[2], 6, str(j.get("Action", ""))[:20], border=1)
-                        pdf.cell(widths[3], 6, txt_detail, border=1)
-                        pdf.cell(widths[4], 6, f"{j.get('Montant',0):,}", border=1, align="R")
-                        pdf.cell(widths[5], 6, str(j.get("Caisse", ""))[:18], border=1)
-                        pdf.ln()
-                    pdf_bytes = bytes(pdf.output())
+                    pdf_bytes = generer_pdf_journal_complet(journal, date_choisie_journal)
                     st.download_button("📄 Télécharger PDF Journal du jour", data=pdf_bytes, file_name=f"Journal_Complet_{date_choisie_journal}.pdf", mime="application/pdf", width="stretch")
                 except Exception as e:
                     csv_j = df_journal.to_csv(index=False).encode("utf-8")
