@@ -663,7 +663,7 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="auto", menu_items={})
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
 st.markdown(""" <style>
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
@@ -1479,6 +1479,22 @@ def detecter_anomalies_inventaire(df_stock):
         if stock_val < 0:
             anomalies.append({"Produit": nom, "Probleme": "Stock negatif", "Gravite": "Forte"})
     return anomalies
+
+# --- Bouton menu coulissant APGIV (toujours visible en haut a gauche) ---
+if "menu_ouvert" not in st.session_state:
+    st.session_state.menu_ouvert = True
+with st.container(key="apgiv_menu_toggle"):
+    if st.button("☰", key="btn_menu_coulissant", help="Ouvrir / fermer le menu"):
+        st.session_state.menu_ouvert = not st.session_state.menu_ouvert
+        st.rerun()
+_menu_css = '[data-testid="stSidebar"]{transform:translateX(0) !important; margin-left:0 !important; min-width:21rem !important; max-width:21rem !important; width:21rem !important; visibility:visible !important;} [data-testid="stSidebar"] > div:first-child{width:21rem !important; min-width:21rem !important; max-width:21rem !important; visibility:visible !important; transform:translateX(0) !important; margin-left:0 !important;}' if st.session_state.menu_ouvert else '[data-testid="stSidebar"]{transform:translateX(-105%) !important;}'
+st.markdown(f"""<style>
+.st-key-apgiv_menu_toggle{{position:fixed !important; top:0.6rem !important; left:0.6rem !important; z-index:1000002 !important; width:3rem !important;}}
+.st-key-apgiv_menu_toggle button{{background:#062914 !important; color:#FFFFFF !important; border:2px solid #C8A040 !important; border-radius:10px !important; width:3rem !important; height:3rem !important; font-size:22px !important; font-weight:900 !important; box-shadow:2px 2px 10px rgba(0,0,0,.35) !important;}}
+.st-key-apgiv_menu_toggle button:hover{{background:#0E4D2E !important; color:#FFFFFF !important; border-color:#C8A040 !important;}}
+[data-testid="stSidebar"]{{left:0 !important; right:auto !important; margin-left:0 !important; transition:transform .35s ease !important; z-index:1000001 !important;}}
+{_menu_css}
+</style>""", unsafe_allow_html=True)
 
 with st.sidebar:
     if os.path.exists(LOGO_PATH):
