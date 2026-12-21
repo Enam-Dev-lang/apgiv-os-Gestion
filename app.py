@@ -1,7 +1,5 @@
 # ============================================================
-# APGIV OS GESTION - V3 FINALE - CLIENTS + LIVRAISON + SUPABASE
-# UN SEUL FICHIER - A COLLER EN ENTIER DANS app.py
-# CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF PDG + Inventaire + Inventaire Auto
+# APGIV OS GESTION - V3 FINALE
 # ============================================================
 # Copyright (c) 2026 Enam.Dev - EK Solutions Hub. Tous droits reserves.
 # Logiciel proprietaire developpe par Enam.Dev (EK Solutions Hub) pour APGIV.
@@ -219,7 +217,8 @@ def _supa_headers():
         "Prefer": "return=representation"
     }
 
-def supa_get(table):
+@st.cache_data(ttl=60, show_spinner=False)
+def _supa_get_cache(table):
     r = requests.get(f"{SUPABASE_URL}/{table}?select=*", headers=_supa_headers(), timeout=15)
     if r.status_code >= 400:
         return []
@@ -228,7 +227,8 @@ def supa_get(table):
     except Exception:
         return []
 
-def supa_get_where(table, col, val):
+@st.cache_data(ttl=60, show_spinner=False)
+def _supa_get_where_cache(table, col, val):
     import urllib.parse as _up
     _enc = _up.quote(str(val), safe='')
     r = requests.get(f"{SUPABASE_URL}/{table}?{col}=eq.{_enc}&select=*", headers=_supa_headers(), timeout=15)
@@ -238,6 +238,21 @@ def supa_get_where(table, col, val):
         return r.json() or []
     except Exception:
         return []
+
+def supa_get(table):
+    import copy as _copy
+    return _copy.deepcopy(_supa_get_cache(table))
+
+def supa_get_where(table, col, val):
+    import copy as _copy
+    return _copy.deepcopy(_supa_get_where_cache(table, col, val))
+
+def _vider_cache_supa():
+    try:
+        _supa_get_cache.clear()
+        _supa_get_where_cache.clear()
+    except Exception:
+        pass
 
 def supa_insert(table, data):
     _h = _supa_headers()
@@ -253,6 +268,7 @@ def supa_insert(table, data):
         except Exception:
             pass
         return None
+    _vider_cache_supa()
     try:
         j = r.json()
         return j[0] if isinstance(j, list) and j else j
@@ -263,6 +279,7 @@ def supa_update(table, id_col, id_val, data):
     id_val_enc = urllib.parse.quote(str(id_val), safe='')
     r = requests.patch(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}", json=data, headers=_supa_headers(), timeout=15)
     r.raise_for_status()
+    _vider_cache_supa()
     return r.json()
 
 def supa_update_stock(pid, stock):
@@ -271,12 +288,14 @@ def supa_update_stock(pid, stock):
 def supa_delete_all(table):
     r = requests.delete(f"{SUPABASE_URL}/{table}?id=neq.0&apikey={SUPABASE_KEY}", headers=_supa_headers())
     r.raise_for_status()
+    _vider_cache_supa()
     return True
 
 def supa_delete_where_nom_not(table, nom_garde):
     nom_enc = urllib.parse.quote(str(nom_garde), safe="")
     r = requests.delete(f"{SUPABASE_URL}/{table}?nom=neq.{nom_enc}&apikey={SUPABASE_KEY}", headers=_supa_headers())
     r.raise_for_status()
+    _vider_cache_supa()
     return True
 
 # --- CHARGEMENT CODE URGENCE DEPUIS SUPABASE ---
@@ -326,6 +345,7 @@ def supa_delete(table, id_col, id_val):
     id_val_enc = urllib.parse.quote(str(id_val), safe='')
     r = requests.delete(f"{SUPABASE_URL}/{table}?{id_col}=eq.{id_val_enc}&apikey={SUPABASE_KEY}", headers=_supa_headers(), timeout=15)
     r.raise_for_status()
+    _vider_cache_supa()
     return True
 
 import json
@@ -643,7 +663,7 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="auto", menu_items={})
 st.markdown(""" <style>
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
@@ -1460,28 +1480,13 @@ def detecter_anomalies_inventaire(df_stock):
             anomalies.append({"Produit": nom, "Probleme": "Stock negatif", "Gravite": "Forte"})
     return anomalies
 
-# --- Bouton menu coulissant APGIV (toujours visible en haut a gauche) ---
-if "menu_ouvert" not in st.session_state:
-    st.session_state.menu_ouvert = True
-with st.container(key="apgiv_menu_toggle"):
-    if st.button("☰", key="btn_menu_coulissant", help="Ouvrir / fermer le menu"):
-        st.session_state.menu_ouvert = not st.session_state.menu_ouvert
-        st.rerun()
-_menu_css = '[data-testid="stSidebar"]{transform:translateX(0) !important; margin-left:0 !important; min-width:21rem !important; max-width:21rem !important; width:21rem !important; visibility:visible !important;} [data-testid="stSidebar"] > div:first-child{width:21rem !important; min-width:21rem !important; max-width:21rem !important; visibility:visible !important; transform:translateX(0) !important; margin-left:0 !important;}' if st.session_state.menu_ouvert else '[data-testid="stSidebar"]{transform:translateX(-105%) !important;}'
-st.markdown(f"""<style>
-.st-key-apgiv_menu_toggle{{position:fixed !important; top:0.6rem !important; left:0.6rem !important; z-index:1000002 !important; width:3rem !important;}}
-.st-key-apgiv_menu_toggle button{{background:#062914 !important; color:#FFFFFF !important; border:2px solid #C8A040 !important; border-radius:10px !important; width:3rem !important; height:3rem !important; font-size:22px !important; font-weight:900 !important; box-shadow:2px 2px 10px rgba(0,0,0,.35) !important;}}
-.st-key-apgiv_menu_toggle button:hover{{background:#0E4D2E !important; color:#FFFFFF !important; border-color:#C8A040 !important;}}
-[data-testid="stSidebar"]{{left:0 !important; right:auto !important; margin-left:0 !important; transition:transform .35s ease !important; z-index:1000001 !important;}}
-{_menu_css}
-</style>""", unsafe_allow_html=True)
-
 with st.sidebar:
     if os.path.exists(LOGO_PATH):
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     menu = st.radio("NAVIGATION", ["Tableau de Bord APGIV", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
     if st.button("🔄 Recharger Supabase"):
+        _vider_cache_supa()
         st.session_state.stock = charger_produits_supabase()
         st.session_state.agents = charger_agents_supabase()
         st.session_state.temoignages = charger_temoignages_supabase()
