@@ -1,5 +1,5 @@
 # ============================================================
-# APGIV OS GESTION - V FINALE
+# APGIV OS GESTION - V3 FINALE 
 # ============================================================
 # Copyright (c) 2026 Enam.Dev - EK Solutions Hub. Tous droits reserves.
 # Logiciel proprietaire developpe par Enam.Dev (EK Solutions Hub) pour APGIV.
@@ -641,8 +641,25 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
-st.markdown(""" <style> #MainMenu {visibility: hidden;} footer {visibility: hidden;} header {visibility: hidden;} .stDeployButton {display: none;} [data-testid="stToolbar"] {display: none;} </style> """, unsafe_allow_html=True)
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="auto", menu_items={})
+st.markdown(""" <style>
+#MainMenu {visibility: hidden;}
+footer {visibility: hidden;}
+.stDeployButton {display: none;}
+[data-testid="stToolbar"] {display: none;}
+[data-testid="stHeader"] {background: transparent; height: 2.2rem;}
+/* Menu gauche coulissant */
+[data-testid="stSidebar"] {transition: transform .35s ease, margin-left .35s ease, min-width .35s ease, max-width .35s ease;}
+[data-testid="stSidebar"] > div:first-child {transition: transform .35s ease;}
+[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"] {
+    visibility: visible !important; display: flex !important; z-index: 1000001 !important;
+    background: #062914 !important; color: #FFFFFF !important; border: 2px solid #C8A040 !important;
+    border-radius: 0 10px 10px 0 !important; width: 2.4rem !important; height: 3rem !important;
+    top: 4.5rem !important; left: 0 !important; box-shadow: 2px 2px 8px rgba(0,0,0,.25);
+}
+[data-testid="stSidebarCollapsedControl"]:hover, [data-testid="collapsedControl"]:hover {background: #0E4D2E !important;}
+[data-testid="stSidebarCollapseButton"] button {color: #062914 !important;}
+</style> """, unsafe_allow_html=True)
 
 def get_logo_b64():
     if os.path.exists(LOGO_PATH):
@@ -1808,47 +1825,47 @@ if menu == "Tableau de Bord APGIV":
             if st.button("🗑 Vider le panier"):
                 st.session_state.panier = []
                 st.rerun()
-        if st.session_state.ventes:
-            st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
-            _c1, _c2, _c3 = st.columns(3)
-            _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
-            _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
-            _ag = _c2.selectbox("Filtre Agent", _agents)
-            _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "T-Money", "Flooz", "Mixx"], key="filtre_paie_journal")
-            _ventes_affichees = st.session_state.ventes
-            if _rech:
-                _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
-            if _ag != "Tous":
-                _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
-            if _pay != "Tous":
-                _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
-            # Journal = factures valides seulement, les ANNULEE restent dans Historique
-            # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
-            def _est_credit_en_cours(v):
-                _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
-                _pay2 = str(v.get("Paiement", v.get("paiement", "")) or "").upper()
-                _rest = float(v.get("restant_fcfa", 0) or v.get("Restant", 0) or v.get("restant", 0) or 0)
-                if "CREDIT" in _stat or "CRÉDIT" in _stat or "PARTIEL" in _stat:
+    if st.session_state.ventes:
+        st.markdown(f"""<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800; font-size:13px">JOURNAL DES VENTES - FACTURE</div></div>""", unsafe_allow_html=True)
+        _c1, _c2, _c3 = st.columns(3)
+        _rech = _c1.text_input("🔍 Rechercher (client, produit, agent)", "")
+        _agents = ["Tous"] + sorted({str(v.get("Agent","")) for v in st.session_state.ventes if v.get("Agent")})
+        _ag = _c2.selectbox("Filtre Agent", _agents)
+        _pay = _c3.selectbox("Filtre Paiement", ["Tous", "Espèces", "T-Money", "Flooz", "Mixx"], key="filtre_paie_journal")
+        _ventes_affichees = st.session_state.ventes
+        if _rech:
+            _ventes_affichees = [v for v in _ventes_affichees if _rech.lower() in str(v).lower()]
+        if _ag != "Tous":
+            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Agent")) == _ag]
+        if _pay != "Tous":
+            _ventes_affichees = [v for v in _ventes_affichees if _pay.lower() in str(v.get("Paiement","")).lower()]
+        # Journal = factures valides seulement, les ANNULEE restent dans Historique
+        # REGLE CREDIT : Journal = seulement Paye ou Credit Solde. Credit en cours reste dans Credit en cours
+        def _est_credit_en_cours(v):
+            _stat = str(v.get("Statut", v.get("statut", "")) or "").upper()
+            _pay2 = str(v.get("Paiement", v.get("paiement", "")) or "").upper()
+            _rest = float(v.get("restant_fcfa", 0) or v.get("Restant", 0) or v.get("restant", 0) or 0)
+            if "CREDIT" in _stat or "CRÉDIT" in _stat or "PARTIEL" in _stat:
+                return True
+            if "CREDIT" in _pay2 or "CRÉDIT" in _pay2 or "PARTIEL" in _pay2:
+                return True
+            if _rest > 0:
+                return True
+            _tot = float(v.get("Total", 0) or v.get("total", 0) or 0)
+            _av = float(v.get("Avance", 0) or v.get("avance", 0) or v.get("avance_fcfa", 0) or 0)
+            if _tot > 0 and _tot > _av and "ESPECE" not in _pay2 and "ESPÈCE" not in _pay2:
+                if "PAY" not in _stat and "SOLDE" not in _stat:
                     return True
-                if "CREDIT" in _pay2 or "CRÉDIT" in _pay2 or "PARTIEL" in _pay2:
-                    return True
-                if _rest > 0:
-                    return True
-                _tot = float(v.get("Total", 0) or v.get("total", 0) or 0)
-                _av = float(v.get("Avance", 0) or v.get("avance", 0) or v.get("avance_fcfa", 0) or 0)
-                if _tot > 0 and _tot > _av and "ESPECE" not in _pay2 and "ESPÈCE" not in _pay2:
-                    if "PAY" not in _stat and "SOLDE" not in _stat:
-                        return True
-                return False
-            # JOURNAL : on enrichit avec Supabase, par Code facture, car la memoire locale n'a pas Statut / Restant
-            _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
-            _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
-            _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Produit", "") or "").strip() != ""]
-            _df_j = pd.DataFrame(_ventes_affichees)
-            # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
-            if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
-                _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
-            st.dataframe(_df_j, width='stretch', hide_index=True)
+            return False
+        # JOURNAL : on enrichit avec Supabase, par Code facture, car la memoire locale n'a pas Statut / Restant
+        _ventes_affichees = [v for v in _ventes_affichees if not _est_credit_en_cours(v)]
+        _ventes_affichees = [v for v in _ventes_affichees if "ANNUL" not in str(v.get("Statut", "")).upper().strip() and "ANNUL" not in str(v.get("statut", "")).upper().strip()]
+        _ventes_affichees = [v for v in _ventes_affichees if str(v.get("Produit", "") or "").strip() != ""]
+        _df_j = pd.DataFrame(_ventes_affichees)
+        # FIX : si Livraison à 0 mais Total > SousTotal, on recalcule
+        if "Livraison" in _df_j.columns and "Total" in _df_j.columns and "SousTotal" in _df_j.columns:
+            _df_j["Livraison"] = _df_j.apply(lambda r: (r["Total"] - r["SousTotal"]) if (pd.isna(r.get("Livraison")) or r.get("Livraison") == 0) and r.get("Total", 0) > r.get("SousTotal", 0) else r.get("Livraison"), axis=1)
+        st.dataframe(_df_j, width='stretch', hide_index=True)
 
 elif menu == "Historique Ventes":
     page_historique_ventes()
