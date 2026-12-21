@@ -1,5 +1,7 @@
 # ============================================================
-# APGIV OS GESTION - V3 FINALE
+# APGIV OS GESTION - V3 FINALE - CLIENTS + LIVRAISON + SUPABASE
+# UN SEUL FICHIER - A COLLER EN ENTIER DANS app.py
+# CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF PDG + Inventaire + Inventaire Auto
 # ============================================================
 # Copyright (c) 2026 Enam.Dev - EK Solutions Hub. Tous droits reserves.
 # Logiciel proprietaire developpe par Enam.Dev (EK Solutions Hub) pour APGIV.
@@ -641,7 +643,7 @@ def sauvegarder_pin(new_pin):
     except Exception as e:
         print("Erreur sauvegarder_pin:", e)
 
-st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="auto", menu_items={})
+st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
 st.markdown(""" <style>
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
@@ -1465,7 +1467,7 @@ with st.container(key="apgiv_menu_toggle"):
     if st.button("☰", key="btn_menu_coulissant", help="Ouvrir / fermer le menu"):
         st.session_state.menu_ouvert = not st.session_state.menu_ouvert
         st.rerun()
-_menu_css = '[data-testid="stSidebar"]{transform:translateX(0) !important;}' if st.session_state.menu_ouvert else '[data-testid="stSidebar"]{transform:translateX(-105%) !important;}'
+_menu_css = '[data-testid="stSidebar"]{transform:translateX(0) !important; margin-left:0 !important; min-width:21rem !important; max-width:21rem !important; width:21rem !important; visibility:visible !important;} [data-testid="stSidebar"] > div:first-child{width:21rem !important; min-width:21rem !important; max-width:21rem !important; visibility:visible !important; transform:translateX(0) !important; margin-left:0 !important;}' if st.session_state.menu_ouvert else '[data-testid="stSidebar"]{transform:translateX(-105%) !important;}'
 st.markdown(f"""<style>
 .st-key-apgiv_menu_toggle{{position:fixed !important; top:0.6rem !important; left:0.6rem !important; z-index:1000002 !important; width:3rem !important;}}
 .st-key-apgiv_menu_toggle button{{background:#062914 !important; color:#FFFFFF !important; border:2px solid #C8A040 !important; border-radius:10px !important; width:3rem !important; height:3rem !important; font-size:22px !important; font-weight:900 !important; box-shadow:2px 2px 10px rgba(0,0,0,.35) !important;}}
