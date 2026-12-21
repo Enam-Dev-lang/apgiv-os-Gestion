@@ -1,7 +1,11 @@
 # ============================================================
-# APGIV OS GESTION - BY ENAM.DEV - V FINALE - CLIENTS + LIVRAISON + SUPABASE
-# UN SEUL FICHIER - A COLLER EN ENTIER DANS app.py
-# CORRIGE : panier + menu == + confirmer unique + Comptabilite Centrale + Rapports PDF PDG + Inventaire + Inventaire Auto
+# APGIV OS GESTION - V FINALE
+# ============================================================
+# Copyright (c) 2026 Enam.Dev - EK Solutions Hub. Tous droits reserves.
+# Logiciel proprietaire developpe par Enam.Dev (EK Solutions Hub) pour APGIV.
+# Contact developpeur : +228 91 29 63 08
+# Toute copie, modification ou redistribution sans autorisation
+# ecrite de l'auteur est interdite.
 # ============================================================
 import streamlit as st
 import pandas as pd
@@ -72,7 +76,7 @@ class _PDF_APGIV(FPDF):
         self.set_draw_color(6, 41, 20); self.set_line_width(0.4)
         self.rect(6.5, 6.5, self.w - 13, self.h - 13)
     def footer(self):
-        self.set_y(-18)
+        self.set_y(-21)
         self.set_draw_color(200, 160, 64); self.set_line_width(0.4)
         self.line(self.w/2 - 45, self.get_y(), self.w/2 + 45, self.get_y())
         self.ln(3)
@@ -81,6 +85,8 @@ class _PDF_APGIV(FPDF):
         if self._pied:
             self.set_font("Arial", "", 7.5)
             self.cell(0, 5, _apgiv_txt(self._pied), new_x="LMARGIN", new_y="NEXT", align="C")
+        self.set_font("Arial", "", 6.5)
+        self.cell(0, 4, "(c) 2026 Enam.Dev - EK Solutions Hub | Developpe par Enam.Dev | +228 91 29 63 08", new_x="LMARGIN", new_y="NEXT", align="C")
 
 def _apgiv_entete(pdf, titre, droite):
     VERT = (6, 41, 20); OR = (200, 160, 64)
@@ -890,6 +896,8 @@ def generer_facture_pdf(vente):
     pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.set_font("Arial", '', 7.5)
     pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Merci de verifier votre commande a la livraison", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_font("Arial", '', 6.5)
+    pdf.cell(0, 4, "(c) 2026 Enam.Dev - EK Solutions Hub | Developpe par Enam.Dev | +228 91 29 63 08", new_x="LMARGIN", new_y="NEXT", align='C')
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
@@ -1002,6 +1010,8 @@ def generer_pdf_depenses(liste_depenses, titre_periode="LISTE DES DEPENSES", per
     pdf.cell(0, 6, "Merci pour votre confiance - APGIV - Produits 100% Naturels", new_x="LMARGIN", new_y="NEXT", align='C')
     pdf.set_font("Arial", '', 7.5)
     pdf.cell(0, 5, "APGIV OS Gestion | Lome - Togo | Comptabilite Centrale - Operations", new_x="LMARGIN", new_y="NEXT", align='C')
+    pdf.set_font("Arial", '', 6.5)
+    pdf.cell(0, 4, "(c) 2026 Enam.Dev - EK Solutions Hub | Developpe par Enam.Dev | +228 91 29 63 08", new_x="LMARGIN", new_y="NEXT", align='C')
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".pdf")
     tmp.close()
     pdf.output(tmp.name)
@@ -1444,6 +1454,8 @@ with st.sidebar:
         st.session_state.zones = charger_zones_supabase()
         st.rerun()
     st.caption(f"Connecte : {st.session_state.get('user','')} | Role : {st.session_state.get('role','')}")
+    st.divider()
+    st.markdown("<div style='text-align:center; line-height:1.5'><span style='font-size:11px; color:#667085'>APGIV OS Gestion V3</span><br><span style='font-size:12px; font-weight:800; color:#062914'>Developpe par Enam.Dev</span><br><span style='font-size:11px; font-weight:700; color:#C8A040'>EK Solutions Hub</span><br><span style='font-size:10px; color:#667085'>Solutions de gestion pour commerces</span><br><a href='https://wa.me/22891296308' target='_blank' style='font-size:11px; font-weight:700; color:#0E4D2E; text-decoration:none'>WhatsApp : +228 91 29 63 08</a><br><span style='font-size:9px; color:#98A2B3'>(c) 2026 Enam.Dev - Tous droits reserves</span></div>", unsafe_allow_html=True)
 
 st.markdown(f""" <div class="apgiv-header-final"> <div class="apgiv-logo-box"><img src="data:image/jpeg;base64,{logo_b64}" /></div> <div class="apgiv-header-content"> <div class="apgiv-title-line"><span class="apgiv-title-os">APGIV OS</span><span class="apgiv-title-gestion">Gestion</span></div> <div class="apgiv-slogan">L'Excellence au Naturel -{datetime.now().strftime('%d/%m/%Y %H:%M')}</div> </div> <div class="apgiv-waves"><div class="wave wave-3"></div><div class="wave wave-1"></div><div class="wave wave-2"></div></div> </div> """, unsafe_allow_html=True)
 
