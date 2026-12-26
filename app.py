@@ -3192,9 +3192,9 @@ elif menu == "Comptabilite Centrale":
                     st.rerun()
         # --- SINON : ON MONTRE QUE CLOTURER ---
         else:
-            with st.form("cloture_form"):
-                user_clot = st.text_input("Qui clôture ? *", placeholder="Diane")
-                code_vendeur = st.text_input("Code agent *", placeholder="APG-001")
+            with st.form("cloture_form_v2"):
+                user_clot = st.text_input("Qui clôture ? *", placeholder="Diane", key="qui_cloture_v2")
+                code_vendeur = st.text_input("Code agent *", placeholder="APG-001", key="code_cloture_v2")
                 c1, c2 = st.columns(2)
                 reel_espece = c1.number_input("Réel Espèces", 0, step=500)
                 reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
