@@ -3193,7 +3193,6 @@ elif menu == "Comptabilite Centrale":
         # --- SINON : ON MONTRE QUE CLOTURER ---
         else:
             with st.form("cloture_form_v2"):
-                st.write("DEBUG VERSION 2 - CLOTURE V2")
                 user_clot = st.text_input("Qui clôture ? *", placeholder="Diane", key="qui_cloture_v2")
                 code_vendeur = st.text_input("Code agent *", placeholder="APG-001", key="code_cloture_v2")
                 c1, c2 = st.columns(2)
