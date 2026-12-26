@@ -3162,7 +3162,7 @@ elif menu == "Comptabilite Centrale":
         st.subheader("Clôture")
         # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
         if today_data.get("cloture"):
-            st.success(f"Clôturé à {today_data.get('heure_cloture', '--:--')} par {today_data.get('cloture_par', '---')}")
+            st.success(f"Clôturé à {today_data.get('heure_cloture', '--:--')} par {today_data.get('cloture_par') or '---'}")
             _ec = today_data.get("ecarts", {}) or {}
             _e1, _e2, _e3, _e4 = st.columns(4)
             _e1.metric("💵 Écart Espèces", f"{int(_ec.get('Espèces', 0)):,} F")
@@ -3170,7 +3170,7 @@ elif menu == "Comptabilite Centrale":
             _e3.metric("📱 Écart TMoney", f"{int(_ec.get('TMoney', 0)):,} F")
             _e4.metric("📱 Écart Mixx", f"{int(_ec.get('Mixx', 0)):,} F")
             st.caption(f"Total écarts : {int(sum(_ec.get(k, 0) for k in ['Espèces','Flooz','TMoney','Mixx'])):,} F")
-            st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '---')} a {today_data.get('heure_cloture', '--:--')}")
+            st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '---')} a {today_data.get('heure_cloture') or '--:--'}")
             st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
             user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
             code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
@@ -3212,7 +3212,7 @@ elif menu == "Comptabilite Centrale":
                         today_data["ecarts"] = ecarts
                         today_data["cloture"] = True
                         today_data["heure_cloture"] = datetime.now().strftime("%H:%M:%S")
-                        today_data["cloture_par"] = user_clot
+                        today_data["cloture_par"] = user_clot.strip()
                         add_log_caisse(today_data, "CLOTURE", user_clot, sum(comptage.values()))
                         all_data[today_str] = today_data
                         save_caisse(all_data)
