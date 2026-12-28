@@ -665,6 +665,16 @@ def sauvegarder_pin(new_pin):
 
 st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
 st.markdown(""" <style>
+/* Fix radio choix de prix - texte transparent */
+div[data-testid="stRadio"] label {
+    color: #111111 !important;
+    opacity: 1 !important;
+    font-weight: 600 !important;
+}
+div[data-testid="stRadio"] label p {
+    color: #111111 !important;
+    opacity: 1 !important;
+}
 #MainMenu {visibility: hidden;}
 footer {visibility: hidden;}
 .stDeployButton {display: none;}
