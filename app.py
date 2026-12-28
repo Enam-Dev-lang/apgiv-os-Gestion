@@ -665,6 +665,23 @@ def sauvegarder_pin(new_pin):
 
 st.set_page_config(page_title="APGIV OS Gestion", page_icon="Logo(1).png", layout="wide", initial_sidebar_state="expanded", menu_items={})
 st.markdown(""" <style>
+/* --- FIX FINAL : menu blanc, prix noir --- */
+section[data-testid="stSidebar"] div[data-testid="stRadio"] label,
+section[data-testid="stSidebar"] div[data-testid="stRadio"] label p,
+section[data-testid="stSidebar"] div[data-testid="stRadio"] label span {
+    color: #ffffff !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+div[data-testid="stMain"] div[data-testid="stRadio"] label,
+div[data-testid="stMain"] div[data-testid="stRadio"] label p,
+div[data-testid="stMain"] div[data-testid="stRadio"] label span,
+div[data-testid="stMain"] div[data-testid="stRadio"] div {
+    color: #111111 !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #111111 !important;
+}
 /* Menu gauche = reste blanc */
 [data-testid="stSidebar"] div[data-testid="stRadio"] label {
     color: #ffffff !important;
