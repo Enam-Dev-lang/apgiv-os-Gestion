@@ -1713,6 +1713,27 @@ if menu == "Tableau de Bord APGIV":
         mode_paiement = st.selectbox("Mode Paiement *", ["Espèces", "Mixx by Yas", "Flooz"])
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
         type_vente = st.radio("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], index=0, horizontal=True, key="type_vente_creation")
+        st.markdown("""
+        <style>
+        /* Type de Vente + Prix Appliqué en noir, bien lisible */
+        div[data-testid="stRadio"] label, div[data-testid="stRadio"] label p, div[data-testid="stRadio"] label span {
+            color: #111111 !important;
+            opacity: 1 !important;
+            -webkit-text-fill-color: #111111 !important;
+        }
+        div[data-testid="stTextInput"] label, div[data-testid="stTextInput"] label p {
+            color: #111111 !important;
+            opacity: 1 !important;
+            -webkit-text-fill-color: #111111 !important;
+        }
+        input[disabled] {
+            color: #111111 !important;
+            opacity: 1 !important;
+            -webkit-text-fill-color: #111111 !important;
+            background-color: #e8e8e8 !important;
+        }
+        </style>
+        """, unsafe_allow_html=True)
         _prix_detail = float(prod_info.get("Prix Unitaire") or prod_info.get("prix_unitaire") or 0)
         _prix_gros = float(prod_info.get("Prix Gros") or prod_info.get("prix_gros") or _prix_detail)
         prix_vente = _prix_detail if "Détail" in str(type_vente) else _prix_gros
