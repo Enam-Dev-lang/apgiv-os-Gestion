@@ -1501,6 +1501,8 @@ with st.sidebar:
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     menu = st.radio("NAVIGATION", ["Tableau de Bord APGIV", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
+    if menu != "Compta Privee":
+        st.session_state.auth_compta = False
     if st.button("🔄 Recharger Supabase"):
         _vider_cache_supa()
         st.session_state.stock = charger_produits_supabase()
@@ -1613,15 +1615,10 @@ if menu == "Tableau de Bord APGIV":
     top_mois_nom = "— Aucune vente —"
     top_mois_ca = 0
     if ventes_mois:
-        _ca_mois = {}
-        for _v in ventes_mois:
-            _nom_m = _apgiv_nom_sans_code(_v.get("Agent", "")).strip()
-            if _nom_m:
-                _ca_mois[_nom_m.casefold()] = _ca_mois.get(_nom_m.casefold(), 0) + float(_v.get("Total", 0) or 0)
-        if _ca_mois:
-            _cle_mois, top_mois_ca = sorted(_ca_mois.items(), key=lambda x: (-x[1], x[0]))[0]
-            top_mois_ca = int(top_mois_ca)
-            top_mois_nom = next((a["Nom"] for a in st.session_state.agents if a.get("Nom", "").strip().casefold() == _cle_mois), _cle_mois.title())
+        df_mois = pd.DataFrame(ventes_mois)
+        classement_mois = df_mois.groupby("Agent")["Total"].sum().sort_values(ascending=False)
+        top_mois_nom = str(classement_mois.index[0])
+        top_mois_ca = int(classement_mois.iloc[0])
     jour_actuel = datetime.now().strftime("%d/%m/%Y")
     # --- SYNC VENTES : remplir session_state depuis Supabase comme Historique ---
     if not st.session_state.get("ventes"):
@@ -1656,14 +1653,9 @@ if menu == "Tableau de Bord APGIV":
     ventes_jour = [v for v in st.session_state.ventes if jour_actuel in v.get("Date", "") and str(v.get("Statut", "")).upper() != "ANNULEE"]
     top_jour_nom = "— Aucune vente —"
     if ventes_jour:
-        _ca_jour = {}
-        for _v in ventes_jour:
-            _nom_j = _apgiv_nom_sans_code(_v.get("Agent", "")).strip()
-            if _nom_j:
-                _ca_jour[_nom_j.casefold()] = _ca_jour.get(_nom_j.casefold(), 0) + float(_v.get("Total", 0) or 0)
-        if _ca_jour:
-            _cle_jour = sorted(_ca_jour.items(), key=lambda x: (-x[1], x[0]))[0][0]
-            top_jour_nom = next((a["Nom"] for a in st.session_state.agents if a.get("Nom", "").strip().casefold() == _cle_jour), _cle_jour.title())
+        df_jour = pd.DataFrame(ventes_jour)
+        classement_jour = df_jour.groupby("Agent")["Total"].sum().sort_values(ascending=False)
+        top_jour_nom = str(classement_jour.index[0])
     k1,k2,k3,k4 = st.columns(4, gap="medium")
     with k1:
         st.markdown(f"""<div class="kpi-card kpi-ventes"><div class="kpi-icon kpi-icon-ventes">📅</div><div style="flex:1"><div style="font-size:12px; font-weight:700">VENTES JOUR</div><div style="font-size:28px; font-weight:900">{len(ventes_jour)}</div><div style="font-size:12px; color:{OR}; font-weight:700">● Temps reel</div></div></div>""", unsafe_allow_html=True)
@@ -2299,6 +2291,32 @@ elif menu == "Codes Agents":
         else:
             st.info("Aucun agent MLM pour le moment.")
 
+    st.divider()
+    st.markdown("**✏️ Modifier le nom ou le code d'un agent**")
+    if st.session_state.agents:
+        _sel_nom_code = st.selectbox("Choisir l'agent :", ["-- Choisir --"] + [a["Nom"] for a in st.session_state.agents], key="mod_nom_code_sel")
+        if _sel_nom_code != "-- Choisir --":
+            _ag_nc = next(a for a in st.session_state.agents if a["Nom"] == _sel_nom_code)
+            _nc1, _nc2 = st.columns(2)
+            with _nc1:
+                _ancien_nom_nc = st.text_input("Ancien nom", value=_ag_nc.get("Nom", ""), disabled=True, key=f"ancien_nom_nc_{_ag_nc.get('id', _sel_nom_code)}")
+                _nouveau_nom_nc = st.text_input("Nouveau nom (laisser si inchangé)", value=_ag_nc.get("Nom", ""), key=f"nouveau_nom_nc_{_ag_nc.get('id', _sel_nom_code)}")
+            with _nc2:
+                _ancien_code_nc = st.text_input("Ancien code", value=_ag_nc.get("Code", ""), type="password", disabled=True, key=f"ancien_code_nc_{_ag_nc.get('id', _sel_nom_code)}")
+                _nouveau_code_nc = st.text_input("Nouveau code (laisser si inchangé)", value=_ag_nc.get("Code", ""), type="password", key=f"nouveau_code_nc_{_ag_nc.get('id', _sel_nom_code)}")
+            if st.button("💾 Enregistrer nom / code", key="btn_mod_nom_code"):
+                if not _nouveau_nom_nc.strip() or not _nouveau_code_nc.strip():
+                    st.error("Nom et code obligatoires")
+                elif any(a["Code"] == _nouveau_code_nc.strip() and a is not _ag_nc for a in st.session_state.agents):
+                    st.error("Ce code est déjà utilisé par un autre agent !")
+                else:
+                    if _ag_nc.get("id"):
+                        supa_update("agents", "id", _ag_nc["id"], {"nom": _nouveau_nom_nc.strip(), "code": _nouveau_code_nc.strip()})
+                    _ag_nc["Nom"] = _nouveau_nom_nc.strip()
+                    _ag_nc["Code"] = _nouveau_code_nc.strip()
+                    st.success(f"{_ag_nc['Nom']} modifié !")
+                    st.rerun()
+
 elif menu == "MLM & Reseau":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">MLM & RESEAU - GESTION COMPLETE</div></div>', unsafe_allow_html=True)
     agents_mlm = [a for a in st.session_state.agents if (a.get("Type") or "MLM") == "MLM"]
@@ -2621,7 +2639,7 @@ elif menu == "Inventaire":
     with tab_params:
         st.caption("🔒 Zone proprietaire - PIN commun / Inventaire")
         st.subheader("⚙ Modifier PIN Proprietaire")
-        st.info("Ce PIN est le meme que Compta Privee et Comptabilite Centrale. PIN actuel : " + st.session_state.pin)
+        st.info("Ce PIN est le meme que Compta Privee et Comptabilite Centrale.")
         with st.form("change_pin_inv"):
             nom_agent_urg_pin = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_pin", placeholder="Ex: Diane")
             old_pin = st.text_input("Ancien code PIN *", type="password")
@@ -2639,7 +2657,7 @@ elif menu == "Inventaire":
                 else:
                     st.session_state.pin = new_pin
                     sauvegarder_pin(new_pin)
-                    st.success("✅ PIN change avec succes ! Nouveau PIN : " + new_pin)
+                    st.success("✅ PIN change avec succes !")
                     st.balloons()
 
 elif menu == "Comptabilite Centrale":
@@ -3299,8 +3317,8 @@ elif menu == "Comptabilite Centrale":
                 pin_view = False
             if pin_view:
                 st.error("PIN incorrect")
-            st.info("PIN PDG actuel — même que Compta Privée")
-    with tabs[5]:
+                with tabs[5]:
+                    pass
         if True:
             rc1, rc2, rc3 = st.columns(3)
             with rc1:
@@ -3504,7 +3522,7 @@ elif menu == "Compta Privee":
                     if new_pin and len(new_pin)>=4:
                         st.session_state.pin = new_pin
                         sauvegarder_pin(new_pin)
-                        st.success(f"PIN modifie avec succes ! Nouveau PIN : {new_pin}")
+                        st.success("PIN modifie avec succes !")
                     else:
                         st.error("PIN trop court (4 chiffres min)")
 
