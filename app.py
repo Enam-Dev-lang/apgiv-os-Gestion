@@ -522,7 +522,7 @@ def page_historique_ventes():
             # --- ANNULER - bloc Partie 2, intégré à sa place dans la fonction ---
             with st.expander("🗑 Annuler cette vente"):
                 qui_modifie = st.text_input("Qui annule ? *", key=f"qui_ann_{vente.get('id','')}_{idx}", placeholder="Ex: Diane")
-                code_ann = st.text_input("Code agent *", key=f"code_ann_{vente.get('id','')}_{idx}", placeholder="Ex: APG-001")
+                code_ann = st.text_input("Code agent *", key=f"code_ann_{vente.get('id','')}_{idx}", placeholder="Ex: APG-001", type="password")
                 motif = st.text_input("Motif *", key=f"motif_ann_{vente.get('id','')}_{idx}", placeholder="Ex: Client a annulé / Erreur saisie")
                 confirm = st.checkbox("Je confirme l'annulation", key=f"confirm_ann_{vente.get('id','')}_{idx}")
                 lignes = [{"Produit": it.get("produit_nom",""), "Qte": int(float(it.get("quantite",1) or 1))} for it in vente.get("Lignes", [])]
@@ -1151,7 +1151,7 @@ def load_caisse():
                 else:
                     # Sinon on garde les ventes_auto / logs venant de Supabase ventes,
                     # mais on restaure ouverture / transferts / clôture / logs caisse
-                    for _k in ["ouverture", "ouverture_par", "ouverture_code", "heure_ouverture", "heure_cloture", "cloture", "transferts", "depenses", "ventes_manuelles"]:
+                    for _k in ["ouverture", "ouverture_par", "ouverture_code", "heure_ouverture", "heure_cloture", "cloture", "cloture_par", "comptage_reel", "ecarts", "transferts", "depenses", "ventes_manuelles"]:
                         if _k in _d:
                             out[_date][_k] = _d[_k]
                     # Les logs caisse (OUVERTURE / CLOTURE / TRANSFERT) on les garde, pas ceux des ventes
@@ -1163,6 +1163,12 @@ def load_caisse():
                                 out[_date]["logs"].append(_lg)
     except Exception:
         pass
+    for _d in out.values():
+        if _d.get("cloture") and not _d.get("cloture_par"):
+            for _lg in reversed(_d.get("logs", [])):
+                if str(_lg.get("action", "")).upper() == "CLOTURE" and _lg.get("user"):
+                    _d["cloture_par"] = _lg["user"]
+                    break
     return out
 
 def save_caisse(data):
@@ -1501,6 +1507,8 @@ with st.sidebar:
         st.image(LOGO_PATH, width='stretch')
     st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
     menu = st.radio("NAVIGATION", ["Tableau de Bord APGIV", "Historique Ventes", "Magasin & Restockage", "Clients & Livraison", "Codes Agents", "MLM & Reseau", "Temoignages Clients", "Inventaire", "Comptabilite Centrale", "Compta Privee", "⚙️ Administration"], label_visibility="collapsed")
+    if menu != "Compta Privee":
+        st.session_state.auth_compta = False
     if st.button("🔄 Recharger Supabase"):
         _vider_cache_supa()
         st.session_state.stock = charger_produits_supabase()
@@ -1726,7 +1734,7 @@ if menu == "Tableau de Bord APGIV":
                 st.rerun()
     with col2:
         nom_agent = st.text_input("Nom Agent Vendeur *", placeholder="Koffi")
-        code_agent = st.text_input("Code Agent *", placeholder="APG-001")
+        code_agent = st.text_input("Code Agent *", placeholder="APG-001", type="password")
         choix_client = st.selectbox("Client *", ["-- Nouveau client --"] + [c["Nom"] for c in st.session_state.clients])
         if choix_client == "-- Nouveau client --":
             client_nom = st.text_input("Nom Client *", placeholder="M. Kodjo")
@@ -1920,7 +1928,7 @@ elif menu == "Magasin & Restockage":
         r1,r2 = st.columns(2)
         with r1:
             restock_agent = st.text_input("Agent Restockage *")
-            restock_code = st.text_input("Code *")
+            restock_code = st.text_input("Code *", type="password")
             fournisseur = st.text_input("Fournisseur *")
         with r2:
             prod_restock = st.selectbox("Produit *", [s["Produit"] for s in st.session_state.stock])
@@ -2199,7 +2207,7 @@ elif menu == "Codes Agents":
             m1, m2 = st.columns(2)
             with m1:
                 mod_nom_ag = st.text_input("Nom", value=ag_act.get("Nom",""), key="mod_ag_nom")
-                mod_code_ag = st.text_input("Nouveau Code", value=ag_act.get("Code",""), key="mod_ag_code")
+                mod_code_ag = st.text_input("Nouveau Code", value=ag_act.get("Code",""), key="mod_ag_code", type="password")
                 mod_tel_ag = st.text_input("Téléphone", value=ag_act.get("Telephone",""), key="mod_ag_tel")
                 mod_type_ag = st.selectbox("Type", ["Boutique", "MLM"], index=(["Boutique", "MLM"].index(ag_act.get("Type","Boutique")) if ag_act.get("Type","Boutique") in ["Boutique", "MLM"] else 0), key="mod_ag_type")
             with m2:
@@ -2239,7 +2247,7 @@ elif menu == "Codes Agents":
     st.markdown("**Créer un nouveau code**")
     new_type = st.selectbox("Type *", ["Boutique", "MLM"])
     new_nom = st.text_input("Nouveau Nom Agent / Vendeur")
-    new_code = st.text_input("Code Unique", placeholder="APG-005")
+    new_code = st.text_input("Code Unique", placeholder="APG-005", type="password")
     new_tel = st.text_input("Téléphone", placeholder="90 12 34 56")
     if new_type == "Boutique":
         new_boutique = st.selectbox("Boutique", ["Siège Dékon", "Boutique Agoè", "Boutique Autre"])
@@ -2290,6 +2298,32 @@ elif menu == "Codes Agents":
                     st.write(f"👑 **{agent['Nom']} ({agent['Niveau']})** → {', '.join(filleuls)} | Commission: {agent['Commission']} F")
         else:
             st.info("Aucun agent MLM pour le moment.")
+
+    st.divider()
+    st.markdown("**✏️ Modifier le nom ou le code d'un agent**")
+    if st.session_state.agents:
+        _sel_nom_code = st.selectbox("Choisir l'agent :", ["-- Choisir --"] + [a["Nom"] for a in st.session_state.agents], key="mod_nom_code_sel")
+        if _sel_nom_code != "-- Choisir --":
+            _ag_nc = next(a for a in st.session_state.agents if a["Nom"] == _sel_nom_code)
+            _nc1, _nc2 = st.columns(2)
+            with _nc1:
+                _ancien_nom_nc = st.text_input("Ancien nom", value=_ag_nc.get("Nom", ""), disabled=True, key=f"ancien_nom_nc_{_ag_nc.get('id', _sel_nom_code)}")
+                _nouveau_nom_nc = st.text_input("Nouveau nom (laisser si inchangé)", value=_ag_nc.get("Nom", ""), key=f"nouveau_nom_nc_{_ag_nc.get('id', _sel_nom_code)}")
+            with _nc2:
+                _ancien_code_nc = st.text_input("Ancien code", value=_ag_nc.get("Code", ""), type="password", disabled=True, key=f"ancien_code_nc_{_ag_nc.get('id', _sel_nom_code)}")
+                _nouveau_code_nc = st.text_input("Nouveau code (laisser si inchangé)", value=_ag_nc.get("Code", ""), type="password", key=f"nouveau_code_nc_{_ag_nc.get('id', _sel_nom_code)}")
+            if st.button("💾 Enregistrer nom / code", key="btn_mod_nom_code"):
+                if not _nouveau_nom_nc.strip() or not _nouveau_code_nc.strip():
+                    st.error("Nom et code obligatoires")
+                elif any(a["Code"] == _nouveau_code_nc.strip() and a is not _ag_nc for a in st.session_state.agents):
+                    st.error("Ce code est déjà utilisé par un autre agent !")
+                else:
+                    if _ag_nc.get("id"):
+                        supa_update("agents", "id", _ag_nc["id"], {"nom": _nouveau_nom_nc.strip(), "code": _nouveau_code_nc.strip()})
+                    _ag_nc["Nom"] = _nouveau_nom_nc.strip()
+                    _ag_nc["Code"] = _nouveau_code_nc.strip()
+                    st.success(f"{_ag_nc['Nom']} modifié !")
+                    st.rerun()
 
 elif menu == "MLM & Reseau":
     st.markdown(f'<div class="section-header"><div class="section-header-gold-bar"></div><div style="color:white; font-weight:800">MLM & RESEAU - GESTION COMPLETE</div></div>', unsafe_allow_html=True)
@@ -2347,7 +2381,7 @@ elif menu == "MLM & Reseau":
             mc1, mc2 = st.columns(2)
             with mc1:
                 mod_nom_mlm = st.text_input("Nom", value=a_sel.get("Nom",""), key="mlm_corr_nom")
-                mod_code_mlm = st.text_input("Code", value=a_sel.get("Code",""), key="mlm_corr_code")
+                mod_code_mlm = st.text_input("Code", value=a_sel.get("Code",""), key="mlm_corr_code", type="password")
                 mod_tel_mlm = st.text_input("Téléphone", value=a_sel.get("Telephone",""), key="mlm_corr_tel")
                 mod_type_mlm = st.selectbox("Type", ["MLM", "Boutique"], index=(["MLM", "Boutique"].index(a_sel.get("Type","MLM")) if a_sel.get("Type","MLM") in ["MLM", "Boutique"] else 0), key="mlm_corr_type")
             with mc2:
@@ -2378,7 +2412,7 @@ elif menu == "MLM & Reseau":
     with g2:
         st.markdown("**➕ 2. Ajouter un filleul**")
         f_nom = st.text_input("Nom du filleul *", placeholder="Ex : Awa", key="mlm_f_nom")
-        f_code = st.text_input("Code du filleul *", placeholder="Ex : APG-010", key="mlm_f_code")
+        f_code = st.text_input("Code du filleul *", placeholder="Ex : APG-010", key="mlm_f_code", type="password")
         f_tel = st.text_input("Téléphone du filleul", placeholder="90 12 34 56", key="mlm_f_tel")
         f_parrain = st.selectbox("Parrain du filleul *", ["PDG"] + [a["Nom"] for a in agents_mlm], key="mlm_f_parrain")
         f_niveau = st.selectbox("Niveau de départ *", ["Starter", "Distributeur"], key="mlm_f_niveau")
@@ -2613,7 +2647,7 @@ elif menu == "Inventaire":
     with tab_params:
         st.caption("🔒 Zone proprietaire - PIN commun / Inventaire")
         st.subheader("⚙ Modifier PIN Proprietaire")
-        st.info("Ce PIN est le meme que Compta Privee et Comptabilite Centrale. PIN actuel : " + st.session_state.pin)
+        st.info("Ce PIN est le meme que Compta Privee et Comptabilite Centrale.")
         with st.form("change_pin_inv"):
             nom_agent_urg_pin = st.text_input("Si PDG absent - Ton nom d'agent :", key="nom_urg_pin", placeholder="Ex: Diane")
             old_pin = st.text_input("Ancien code PIN *", type="password")
@@ -2631,7 +2665,7 @@ elif menu == "Inventaire":
                 else:
                     st.session_state.pin = new_pin
                     sauvegarder_pin(new_pin)
-                    st.success("✅ PIN change avec succes ! Nouveau PIN : " + new_pin)
+                    st.success("✅ PIN change avec succes !")
                     st.balloons()
 
 elif menu == "Comptabilite Centrale":
@@ -2684,7 +2718,7 @@ elif menu == "Comptabilite Centrale":
                 st.caption(f"Ouvert par : {today_data.get('ouverture_par','')} - Code : {today_data.get('ouverture_code','-')}")
                 with st.form("corriger_ouverture"):
                     cc1, cc2 = st.columns(2)
-                    code_corr = cc1.text_input("Code agent * pour confirmer correction", placeholder="Ex: APG-001")
+                    code_corr = cc1.text_input("Code agent * pour confirmer correction", placeholder="Ex: APG-001", type="password")
                     mod_espece = cc1.number_input("Espèces corrigées", 0, step=1000, value=int(_ouv.get('Espèces', 0)))
                     mod_flooz = cc2.number_input("Flooz corrigés", 0, step=1000, value=int(_ouv.get('Flooz', 0)))
                     mod_tmoney = cc1.number_input("TMoney corrigés", 0, step=1000, value=int(_ouv.get('TMoney', 0)))
@@ -2732,7 +2766,7 @@ elif menu == "Comptabilite Centrale":
             with st.form("ouverture"):
                 c1, c2 = st.columns(2)
                 user_ouv = c1.text_input("Qui ouvre ? *", placeholder="Ex: Diane")
-                code_ouv = c2.text_input("Code agent *", placeholder="Ex: APG-001")
+                code_ouv = c2.text_input("Code agent *", placeholder="Ex: APG-001", type="password")
                 o_espece = c1.number_input("Espèces", 0, step=1000)
                 o_flooz = c2.number_input("Flooz", 0, step=1000)
                 o_tmoney = c1.number_input("TMoney", 0, step=1000)
@@ -2758,7 +2792,7 @@ elif menu == "Comptabilite Centrale":
         st.markdown("**Sortie**")
         with st.form("depense"):
             user_dep = st.text_input("Qui sort ? *", placeholder="Ex: Diane")
-            code_dep = st.text_input("Code agent *", placeholder="Ex: APG-001")
+            code_dep = st.text_input("Code agent *", placeholder="Ex: APG-001", type="password")
             montant = st.number_input("Montant", 100, step=500)
             methode = st.selectbox("Méthode", METHODS_CAISSE)
             motif = st.selectbox("Motif", ["Retrait proprio", "Achat stock", "Crédit", "Loyer", "Transport", "Autre"])
@@ -2787,7 +2821,7 @@ elif menu == "Comptabilite Centrale":
                     st.caption(f"Justification : {d.get('note','')}")
                     with st.form(f"corriger_dep_{idx}"):
                         c1, c2 = st.columns(2)
-                        code_corr_dep = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_dep_{idx}")
+                        code_corr_dep = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_dep_{idx}", type="password")
                         new_montant = c1.number_input("Montant corrigé", 0, step=500, value=int(d.get("montant", 0)), key=f"mont_{idx}")
                         meth_list = METHODS_CAISSE if "METHODS_CAISSE" in locals() else ["Espèces", "Flooz", "TMoney", "Mixx"]
                         meth_idx = meth_list.index(d.get("methode", meth_list[0])) if d.get("methode") in meth_list else 0
@@ -2850,7 +2884,7 @@ elif menu == "Comptabilite Centrale":
             with col_nom_v:
                 nom_vendeur_saisi = st.text_input("Ton Nom Agent *", placeholder="Ex: Diane", key="nom_v_credit")
             with col_code_v:
-                code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_v_credit")
+                code_vendeur_saisi = st.text_input("Ton Code Agent *", placeholder="Ex: APG-001", key="code_v_credit", type="password")
             vendeur_v = ""
             vendeur_valide = False
             if nom_vendeur_saisi and code_vendeur_saisi:
@@ -3029,7 +3063,7 @@ elif menu == "Comptabilite Centrale":
                     st.caption(f"Client : {_cr2.get('nom_client')} | Total : {float(_cr2.get('total_fcfa',0) or 0):,.0f} | Avance : {float(_cr2.get('avance_fcfa',0) or 0):,.0f} | Restant : {float(_cr2.get('restant_fcfa',0) or 0):,.0f}")
                     with st.form("corriger_credit_unique"):
                         qui_corr_cr2 = st.text_input("Qui corrige ? *", placeholder="Ex: Diane")
-                        code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001")
+                        code_corr_cr2 = st.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", type="password")
                         new_avance_cr2 = st.number_input("Avance corrigée", min_value=0, value=int(float(_cr2.get('avance_fcfa',0) or 0)), step=500)
                         new_total_cr2 = st.number_input("Total corrigé", min_value=0, value=int(float(_cr2.get('total_fcfa',0) or 0)), step=500)
                         b_mod2, b_ann2 = st.columns(2)
@@ -3142,7 +3176,7 @@ elif menu == "Comptabilite Centrale":
             c1, c2 = st.columns(2)
             with c1:
                 user_t = st.text_input("Nom de l'agent qui transfère *", placeholder="Ex: Diane")
-                code_t = st.text_input("Code agent *", placeholder="Ex: APG-001")
+                code_t = st.text_input("Code agent *", placeholder="Ex: APG-001", type="password")
             with c2:
                 numero_t = st.text_input("Numéro qui fait le transfert *", placeholder="Ex: 90 00 00 00")
                 mont_t = st.number_input("Montant *", min_value=100, step=100)
@@ -3191,7 +3225,7 @@ elif menu == "Comptabilite Centrale":
                     st.caption(f"Type : {t.get('type','')} | Numéro : {t.get('numero','')} | Bénéficiaire : {t.get('beneficiaire','')}")
                     with st.form(f"corriger_tr_{idx_t}"):
                         c1, c2 = st.columns(2)
-                        code_corr_tr = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_tr_{idx_t}")
+                        code_corr_tr = c1.text_input("Code agent * pour confirmer", placeholder="Ex: APG-001", key=f"code_tr_{idx_t}", type="password")
                         new_mont_tr = c1.number_input("Montant corrigé", 100, step=100, value=int(t.get("montant", 0)), key=f"mont_tr_{idx_t}")
                         new_motif_tr = c2.text_input("Motif corrigé", value=t.get("motif", ""), key=f"motif_tr_{idx_t}")
                         b1, b2 = st.columns(2)
@@ -3240,7 +3274,7 @@ elif menu == "Comptabilite Centrale":
         st.subheader("Clôture")
         # --- SI DEJA CLOTUREE : ON MONTRE QUE REOUVRIR ---
         if today_data.get("cloture"):
-            st.success(f"Clôturé à {today_data['heure_cloture']} par {today_data['cloture_par']}")
+            st.success(f"Clôturé à {today_data.get('heure_cloture', '--:--')} par {_apgiv_nom_sans_code(today_data.get('cloture_par') or '---')}")
             _ec = today_data.get("ecarts", {}) or {}
             _e1, _e2, _e3, _e4 = st.columns(4)
             _e1.metric("💵 Écart Espèces", f"{int(_ec.get('Espèces', 0)):,} F")
@@ -3251,7 +3285,7 @@ elif menu == "Comptabilite Centrale":
             st.warning(f"Caisse déja Clôturée par {today_data.get('cloture_par', '')} a {today_data.get('heure_cloture', '')}")
             st.caption("Erreur de comptage ? Rouvre, corrige, puis re-Clôture.")
             user_re = st.text_input("Qui rouvre ? *", placeholder="Diane", key="qui_reouvre_clot2")
-            code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2")
+            code_re = st.text_input("Code agent *", placeholder="APG-001", key="code_reouvre_clot2", type="password")
             if st.button("Rouvrir la Caisse", width="stretch", key="btn_reouvrir_clot2"):
                 if not user_re.strip():
                     st.error("Nom obligatoire")
@@ -3272,7 +3306,7 @@ elif menu == "Comptabilite Centrale":
         else:
             with st.form("cloture_form"):
                 user_clot = st.text_input("Qui clôture ? *", placeholder="Diane")
-                code_vendeur = st.text_input("Code agent *", placeholder="APG-001")
+                code_vendeur = st.text_input("Code agent *", placeholder="APG-001", type="password")
                 c1, c2 = st.columns(2)
                 reel_espece = c1.number_input("Réel Espèces", 0, step=500)
                 reel_flooz = c2.number_input("Réel Flooz", 0, step=500)
@@ -3368,7 +3402,7 @@ elif menu == "Comptabilite Centrale":
                 pin_view = False
             if pin_view:
                 st.error("PIN incorrect")
-            st.info("PIN PDG actuel — même que Compta Privée")
+            pass
     with tabs[5]:
         if True:
             rc1, rc2, rc3 = st.columns(3)
@@ -3378,7 +3412,7 @@ elif menu == "Comptabilite Centrale":
                 ref_date_rapport = st.date_input("Date de référence *", value=date.today(), key="ref_date_rapport")
             with rc3:
                 nom_agent_rapport = st.text_input("Nom de l'agent *", placeholder="Ex: Diane", key="nom_agent_rapport")
-                code_agent_rapport = st.text_input("Code agent *", placeholder="Ex: APG-001", key="code_agent_rapport")
+                code_agent_rapport = st.text_input("Code agent *", placeholder="Ex: APG-001", key="code_agent_rapport", type="password")
             auteur_rapport = f"{nom_agent_rapport} - {code_agent_rapport}"
             tel_PDG_input = st.text_input("Numéro WhatsApp du PDG *", value=st.session_state.get("tel_PDG", ""), placeholder="90 12 34 56", key="tel_PDG_input")
             if tel_PDG_input:
@@ -3573,7 +3607,7 @@ elif menu == "Compta Privee":
                     if new_pin and len(new_pin)>=4:
                         st.session_state.pin = new_pin
                         sauvegarder_pin(new_pin)
-                        st.success(f"PIN modifie avec succes ! Nouveau PIN : {new_pin}")
+                        st.success("PIN modifie avec succes !")
                     else:
                         st.error("PIN trop court (4 chiffres min)")
 
