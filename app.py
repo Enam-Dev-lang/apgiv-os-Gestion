@@ -1702,21 +1702,21 @@ if menu == "Tableau de Bord APGIV":
     with col1:
         produit_sel = st.selectbox("Produit *", [s["Produit"] for s in st.session_state.stock])
         prod_info = next(s for s in st.session_state.stock if s["Produit"]==produit_sel)
-        st.text_input("Prix Unitaire (auto)", value=f"{prod_info['Prix Unitaire']} F", disabled=True)
-        st.text_input("Prix Gros (auto)", value=f"{prod_info['Prix Gros']} F", disabled=True)
-        st.text_input("Lot (auto)", value=prod_info["Lot"], disabled=True)
-        st.text_input("Peremption (auto)", value=prod_info["Peremption"], disabled=True)
+        st.text_input("Prix Unitaire (auto)", value=f"{prod_info['Prix Unitaire']} F", disabled=True, key=f"prix_unitaire_auto_{produit_sel}")
+        st.text_input("Prix Gros (auto)", value=f"{prod_info['Prix Gros']} F", disabled=True, key=f"prix_gros_auto_{produit_sel}")
+        st.text_input("Lot (auto)", value=prod_info["Lot"], disabled=True, key=f"lot_auto_{produit_sel}")
+        st.text_input("Peremption (auto)", value=prod_info["Peremption"], disabled=True, key=f"peremption_auto_{produit_sel}")
         st.caption(f"Stock dispo pour {produit_sel} : {prod_info['Stock']} unites")
         quantite = st.number_input("Quantité *", min_value=1, max_value=999, value=1, key=f"qte_{produit_sel}")
         if quantite > prod_info["Stock"]:
             st.error(f"Stock insuffisant ! Il ne reste que {prod_info['Stock']} pour {produit_sel}")
         mode_paiement = st.selectbox("Mode Paiement *", ["Espèces", "Mixx by Yas", "Flooz"])
         zone_sel = st.selectbox("Zone de livraison *", [z["Nom"] for z in st.session_state.zones])
-        type_vente = st.segmented_control("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], default="Détail - Prix Unitaire", key="type_vente_creation")
+        type_vente = st.radio("Type de Vente", ["Détail - Prix Unitaire", "Gros - Prix Gros"], index=0, horizontal=True, key="type_vente_creation")
         _prix_detail = float(prod_info.get("Prix Unitaire") or prod_info.get("prix_unitaire") or 0)
         _prix_gros = float(prod_info.get("Prix Gros") or prod_info.get("prix_gros") or _prix_detail)
         prix_vente = _prix_detail if "Détail" in str(type_vente) else _prix_gros
-        st.text_input("Prix Appliqué (auto)", value=f"{prix_vente:.0f}F", disabled=True)
+        st.text_input("Prix Appliqué (auto)", value=f"{prix_vente:.0f}F", disabled=True, key=f"prix_applique_auto_{produit_sel}_{type_vente}")
         if st.button("➕ Ajouter au panier", width='stretch'):
             if quantite > prod_info["Stock"]:
                 st.error("Stock insuffisant")
@@ -3088,9 +3088,10 @@ elif menu == "Comptabilite Centrale":
         with _dc1:
             _prod_det = st.selectbox("Produit détaillé *", list(_produits_detail), key="prod_detaille")
             _u_det, _pack_det = _produits_detail[_prod_det]
-            st.text_input("Prix par pièce (auto)", value=f"{_u_det} F / 1p" + (f" - 3p/{_pack_det} F" if _pack_det else ""), disabled=True, key="prix_detaille_auto")
             _qte_det = st.number_input("Quantité (pièces) *", min_value=1, value=1, key=f"qte_detaille_{_prod_det}")
-            st.text_input("Total ligne (auto)", value=f"{_total_detail(_prod_det, int(_qte_det))} F", disabled=True, key="total_detaille_auto")
+            _prix_affiche_det = f"{_pack_det} F / 3p" if (_pack_det and int(_qte_det) % 3 == 0) else f"{_u_det} F / 1p"
+            st.text_input("Prix par pièce (auto)", value=_prix_affiche_det, disabled=True, key=f"prix_detaille_auto_{_prod_det}_{int(_qte_det)}")
+            st.text_input("Total ligne (auto)", value=f"{_total_detail(_prod_det, int(_qte_det))} F", disabled=True, key=f"total_detaille_auto_{_prod_det}_{int(_qte_det)}")
             if st.button("➕ Ajouter au panier détaillé", width="stretch", key="add_detaille"):
                 _tot_det = _total_detail(_prod_det, int(_qte_det))
                 st.session_state.panier_detaille.append({"Produit": f"{_prod_det} / 1p", "Qte": int(_qte_det), "Prix Vente": _tot_det / int(_qte_det), "Prix": _tot_det / int(_qte_det), "Type": "Détaillée 1p", "Lot": "-", "Total": _tot_det})
