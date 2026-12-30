@@ -3088,10 +3088,9 @@ elif menu == "Comptabilite Centrale":
         with _dc1:
             _prod_det = st.selectbox("Produit détaillé *", list(_produits_detail), key="prod_detaille")
             _u_det, _pack_det = _produits_detail[_prod_det]
+            st.text_input("Prix par pièce (auto)", value=f"{_u_det} F / 1p" + (f" - 3p/{_pack_det} F" if _pack_det else ""), disabled=True, key="prix_detaille_auto")
             _qte_det = st.number_input("Quantité (pièces) *", min_value=1, value=1, key=f"qte_detaille_{_prod_det}")
-            _prix_affiche_det = f"{_pack_det} F / 3p" if (_pack_det and int(_qte_det) % 3 == 0) else f"{_u_det} F / 1p"
-            st.text_input("Prix par pièce (auto)", value=_prix_affiche_det, disabled=True, key=f"prix_detaille_auto_{_prod_det}_{int(_qte_det)}")
-            st.text_input("Total ligne (auto)", value=f"{_total_detail(_prod_det, int(_qte_det))} F", disabled=True, key=f"total_detaille_auto_{_prod_det}_{int(_qte_det)}")
+            st.text_input("Total ligne (auto)", value=f"{_total_detail(_prod_det, int(_qte_det))} F", disabled=True, key="total_detaille_auto")
             if st.button("➕ Ajouter au panier détaillé", width="stretch", key="add_detaille"):
                 _tot_det = _total_detail(_prod_det, int(_qte_det))
                 st.session_state.panier_detaille.append({"Produit": f"{_prod_det} / 1p", "Qte": int(_qte_det), "Prix Vente": _tot_det / int(_qte_det), "Prix": _tot_det / int(_qte_det), "Type": "Détaillée 1p", "Lot": "-", "Total": _tot_det})
